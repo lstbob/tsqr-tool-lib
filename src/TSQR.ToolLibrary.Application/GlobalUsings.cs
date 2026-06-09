@@ -7,4 +7,7 @@ global using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
 global using TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate;
 global using TSQR.ToolLibrary.Domain.Aggregates.MaintenanceAggregate;
 global using TSQR.ToolLibrary.Domain.Events;
-global using MediatR;
+global using TSQR.ToolLibrary.Common.Results;
+global using TSQR.ToolLibrary.Common.Errors;
+global using TSQR.ToolLibrary.Common.Interactors;
+global using TSQR.ToolLibrary.Domain.Services;
