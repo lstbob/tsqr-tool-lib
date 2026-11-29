@@ -2,12 +2,14 @@ using ReservationAgg = TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate.R
 
 namespace TSQR.ToolLibrary.Application.Reservation.Commands;
 
-public record CancelReservationCommand(ReservationId ReservationId);
+public record CancelReservationCommand(
+    ReservationId ReservationId,
+    MemberId? ActorMemberId = null,
+    bool CanManageAny = false);
 
 public class CancelReservationCommandHandler(
     IRepository<ReservationAgg, ReservationId> reservationRepository,
-    IRepository<InventoryItem, InventoryItemId> inventoryRepository,
-    IDomainEventDispatcher eventDispatcher)
+    DomainEventOrchestrator orchestrator)
     : IInteractor<CancelReservationCommand, Result>
 {
     public async Task<Result> ExecuteAsync(CancelReservationCommand command, CancellationToken cancellationToken)
@@ -16,18 +18,20 @@ public class CancelReservationCommandHandler(
         if (reservation is null)
             return new NotFoundError(nameof(command.ReservationId), "Reservation not found.");
 
-        var item = await inventoryRepository.GetByIdAsync(reservation.ItemId, cancellationToken);
+        var accessResult = AccessGuard.EnsureOwns(
+            reservation.MemberId,
+            command.ActorMemberId,
+            command.CanManageAny,
+            "reservation");
+        if (accessResult.IsFailure)
+            return accessResult.Error;
 
         var cancelResult = reservation.Cancel();
         if (cancelResult.IsFailure)
             return cancelResult.Error;
 
-        item?.ClearReservation();
-
-        await reservationRepository.UnitOfWork.SaveChangesAsync(cancellationToken);
-
-        await eventDispatcher.DispatchAsync(reservation.DomainEvents, cancellationToken);
-        reservation.ClearDomainEvents();
+        reservationRepository.Update(reservation);
+        await orchestrator.SaveEntitiesAsync(reservation, cancellationToken);
 
         return Result.Success();
     }

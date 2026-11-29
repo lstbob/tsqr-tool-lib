@@ -1,4 +1,5 @@
 using ToolAgg = TSQR.ToolLibrary.Domain.Aggregates.ToolAggregate.Tool;
+using MemberAgg = TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.Member;
 
 namespace TSQR.ToolLibrary.Application.Tool.Commands;
 
@@ -11,48 +12,39 @@ public record RegisterToolCommand(
     MemberId OwnerId,
     string SerialNumber,
     Condition InitialCondition,
-    string? Metadata = null);
+    string? Metadata = null,
+    int CommunityId = 1);
 
 public class RegisterToolCommandHandler(
     IRepository<ToolAgg, ToolId> toolRepository,
-    IRepository<InventoryItem, InventoryItemId> inventoryRepository,
-    IDomainEventDispatcher eventDispatcher)
+    IRepository<MemberAgg, MemberId> memberRepository,
+    DomainEventOrchestrator orchestrator)
     : IInteractor<RegisterToolCommand, Result<ToolId>>
 {
     public async Task<Result<ToolId>> ExecuteAsync(RegisterToolCommand command, CancellationToken cancellationToken)
     {
-        var toolResult = ToolAgg.Create(
+        var member = await memberRepository.GetByIdAsync(command.OwnerId, cancellationToken);
+        if (member is null)
+            return new NotFoundError(nameof(command.OwnerId), "Owner member not found.");
+
+        var toolResult = ToolAgg.Register(
+            command.OwnerId,
             command.Model,
             command.Description,
             command.Manufacturer,
             command.Type,
             command.AmortizationRate,
-            command.Metadata);
+            command.Metadata,
+            command.CommunityId);
 
         if (toolResult.IsFailure)
             return toolResult.Error;
 
         var tool = toolResult.Value;
+        tool.AddDomainEvent(new InventoryItemRequiredEvent(
+            tool.Id, command.OwnerId, command.SerialNumber, command.InitialCondition, command.CommunityId));
         await toolRepository.AddAsync(tool, cancellationToken);
-
-        var inventoryResult = InventoryItem.Create(
-            tool.Id,
-            command.OwnerId,
-            DateTime.UtcNow,
-            command.SerialNumber,
-            command.InitialCondition);
-
-        if (inventoryResult.IsFailure)
-            return inventoryResult.Error;
-
-        await inventoryRepository.AddAsync(inventoryResult.Value, cancellationToken);
-
-        tool.AddDomainEvent(new ToolRegisteredEvent(tool.Id, command.OwnerId, command.Model, command.Type));
-
-        await inventoryRepository.UnitOfWork.SaveChangesAsync(cancellationToken);
-
-        await eventDispatcher.DispatchAsync(tool.DomainEvents, cancellationToken);
-        tool.ClearDomainEvents();
+        await orchestrator.SaveEntitiesAsync(tool, cancellationToken);
 
         return tool.Id;
     }

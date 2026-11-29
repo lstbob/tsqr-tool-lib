@@ -2,11 +2,14 @@ using ReservationAgg = TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate.R
 
 namespace TSQR.ToolLibrary.Application.Reservation.Commands;
 
-public record ActivateReservationCommand(ReservationId ReservationId);
+public record ActivateReservationCommand(
+    ReservationId ReservationId,
+    MemberId? ActorMemberId = null,
+    bool CanManageAny = false);
 
 public class ActivateReservationCommandHandler(
     IRepository<ReservationAgg, ReservationId> reservationRepository,
-    IDomainEventDispatcher eventDispatcher)
+    DomainEventOrchestrator orchestrator)
     : IInteractor<ActivateReservationCommand, Result>
 {
     public async Task<Result> ExecuteAsync(ActivateReservationCommand command, CancellationToken cancellationToken)
@@ -15,14 +18,20 @@ public class ActivateReservationCommandHandler(
         if (reservation is null)
             return new NotFoundError(nameof(command.ReservationId), "Reservation not found.");
 
+        var accessResult = AccessGuard.EnsureOwns(
+            reservation.MemberId,
+            command.ActorMemberId,
+            command.CanManageAny,
+            "reservation");
+        if (accessResult.IsFailure)
+            return accessResult.Error;
+
         var activateResult = reservation.Activate();
         if (activateResult.IsFailure)
             return activateResult.Error;
 
-        await reservationRepository.UnitOfWork.SaveChangesAsync(cancellationToken);
-
-        await eventDispatcher.DispatchAsync(reservation.DomainEvents, cancellationToken);
-        reservation.ClearDomainEvents();
+        reservationRepository.Update(reservation);
+        await orchestrator.SaveEntitiesAsync(reservation, cancellationToken);
 
         return Result.Success();
     }

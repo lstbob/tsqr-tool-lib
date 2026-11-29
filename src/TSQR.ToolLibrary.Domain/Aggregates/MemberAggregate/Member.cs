@@ -17,7 +17,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
         DateTime? verificationDate,
         MembershipRecord? record = null,
         Identification? identification = null,
-        AccessRequestStatus accessRequestStatus = AccessRequestStatus.NotSet) : base(id)
+        AccessRequestStatus accessRequestStatus = AccessRequestStatus.NotSet,
+        int communityId = 0) : base(id)
     {
         FirstName = firstName;
         MiddleName = middleName;
@@ -33,6 +34,7 @@ public class Member : Entity<MemberId>, IAggregateRoot
         Record = record;
         Identification = identification;
         AccessRequestStatus = accessRequestStatus;
+        CommunityId = communityId;
     }
 
     public string FirstName { get; }
@@ -49,6 +51,7 @@ public class Member : Entity<MemberId>, IAggregateRoot
     public MembershipRecord? Record { get; private set; }
     public Identification? Identification { get; private set; }
     public AccessRequestStatus AccessRequestStatus { get; private set; }
+    public int CommunityId { get; private set; }
 
     public static Result<Member> Create(
         string firstName,
@@ -59,28 +62,36 @@ public class Member : Entity<MemberId>, IAggregateRoot
         string email,
         string phoneNumber,
         MemberStatus status,
-        MembershipRecord? record = null)
+        MembershipRecord? record = null,
+        int communityId = 0)
     {
         var firstNameResult = firstName.Validate(nameof(firstName));
-        if (firstNameResult.IsFailure) return firstNameResult.Error;
+        if (firstNameResult.IsFailure)
+            return firstNameResult.Error;
 
         var lastNameResult = lastName.Validate(nameof(lastName));
-        if (lastNameResult.IsFailure) return lastNameResult.Error;
+        if (lastNameResult.IsFailure)
+            return lastNameResult.Error;
 
         var addressResult = address.Validate(nameof(address));
-        if (addressResult.IsFailure) return addressResult.Error;
+        if (addressResult.IsFailure)
+            return addressResult.Error;
 
         var emailResult = email.Validate(nameof(email));
-        if (emailResult.IsFailure) return emailResult.Error;
+        if (emailResult.IsFailure)
+            return emailResult.Error;
 
         var phoneResult = phoneNumber.Validate(nameof(phoneNumber));
-        if (phoneResult.IsFailure) return phoneResult.Error;
+        if (phoneResult.IsFailure)
+            return phoneResult.Error;
 
         var statusResult = status.ValidateDefined(nameof(status));
-        if (statusResult.IsFailure) return statusResult.Error;
+        if (statusResult.IsFailure)
+            return statusResult.Error;
 
         var notDefaultResult = status.ValidateNotDefault(nameof(status));
-        if (notDefaultResult.IsFailure) return notDefaultResult.Error;
+        if (notDefaultResult.IsFailure)
+            return notDefaultResult.Error;
 
         return new Member(
             new MemberId(default),
@@ -95,7 +106,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
             false,
             null,
             null,
-            record);
+            record,
+            communityId: communityId);
     }
 
     public static Member Create(
@@ -113,7 +125,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
         DateTime? verificationDate,
         MembershipRecord? record = null,
         Identification? identification = null,
-        AccessRequestStatus accessRequestStatus = AccessRequestStatus.NotSet)
+        AccessRequestStatus accessRequestStatus = AccessRequestStatus.NotSet,
+        int communityId = 0)
     {
         return new Member(
             id,
@@ -130,7 +143,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
             verificationDate,
             record,
             identification,
-            accessRequestStatus);
+            accessRequestStatus,
+            communityId);
     }
 
     public Result RequestAccess(Identification identification)
@@ -205,15 +219,40 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
     public Result Reinstate()
     {
-        if (Status != MemberStatus.Suspended && Status != MemberStatus.Banned)
-            return new DomainError(nameof(Status), "Only suspended or banned members can be reinstated.");
+        if (Status != MemberStatus.Suspended)
+            return new DomainError(nameof(Status), "Only suspended members can be reinstated.");
 
         Status = MemberStatus.Active;
         return Result.Success();
     }
 
+    /// <summary>
+    /// Maximum accrued fine balance a member may carry and still borrow.
+    /// Payment/waiver tracking does not exist yet, so this is an interim
+    /// policy threshold until fines can be settled explicitly.
+    /// </summary>
+    public const decimal MaxOutstandingFineBalance = 50m;
+
     public bool IsEligibleToBorrow()
     {
         return IsVerified && Status == MemberStatus.Active;
+    }
+
+    public Result EnsureEligibleToBorrow(decimal outstandingFineBalance, int activeOverdueLoanCount)
+    {
+        if (!IsEligibleToBorrow())
+            return new DomainError(nameof(Status), "Member is not eligible to borrow tools.");
+
+        if (outstandingFineBalance > MaxOutstandingFineBalance)
+            return new DomainError(
+                nameof(outstandingFineBalance),
+                $"Member has an outstanding fine balance above {MaxOutstandingFineBalance:F2}.");
+
+        if (activeOverdueLoanCount > 0)
+            return new DomainError(
+                nameof(activeOverdueLoanCount),
+                "Member has overdue loans and cannot borrow another tool.");
+
+        return Result.Success();
     }
 }

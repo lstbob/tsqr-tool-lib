@@ -12,11 +12,9 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         Condition condition,
         MemberId? currentHolderId = null,
         DateTime? lastBorrowedDate = null,
-        DateTime? reservationDate = null,
-        MemberId? reservationMemberId = null,
         int loanCount = 0,
         TimeSpan totalUsageTime = default,
-        bool isUnderRepair = false) : base(id)
+        int communityId = 0) : base(id)
     {
         ToolId = toolId;
         OriginalOwnerId = originalOwnerId;
@@ -26,11 +24,9 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         Condition = condition;
         CurrentHolderId = currentHolderId;
         LastBorrowedDate = lastBorrowedDate;
-        ReservationDate = reservationDate;
-        ReservationMemberId = reservationMemberId;
         LoanCount = loanCount;
         TotalUsageTime = totalUsageTime;
-        IsUnderRepair = isUnderRepair;
+        CommunityId = communityId;
     }
 
     public ToolId ToolId { get; }
@@ -41,41 +37,53 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
     public Condition Condition { get; private set; }
     public MemberId? CurrentHolderId { get; private set; }
     public DateTime? LastBorrowedDate { get; private set; }
-    public DateTime? ReservationDate { get; private set; }
-    public MemberId? ReservationMemberId { get; private set; }
     public int LoanCount { get; private set; }
     public TimeSpan TotalUsageTime { get; private set; }
-    public bool IsUnderRepair { get; private set; }
+    public int CommunityId { get; private set; }
+
+    private MaintenanceRecord? _currentRepair;
+    public bool IsUnderRepair => _currentRepair is { IsOpen: true };
+
+    internal MaintenanceRecord? GetCurrentRepair() => _currentRepair;
+
+    internal void RehydrateRepair(MaintenanceRecord record)
+    {
+        _currentRepair = record;
+    }
 
     public static Result<InventoryItem> Create(
         ToolId toolId,
         MemberId originalOwnerId,
         DateTime initialAcquisitionDate,
         string serialNumber,
-        Condition condition)
+        Condition condition,
+        int communityId = 0)
     {
         if (toolId is null)
             return new ValidationError(nameof(toolId), "Tool ID is required.");
+        
         if (originalOwnerId is null)
             return new ValidationError(nameof(originalOwnerId), "Original owner ID is required.");
 
         var acquisitionResult = initialAcquisitionDate.Validate(nameof(initialAcquisitionDate));
-        if (acquisitionResult.IsFailure) return acquisitionResult.Error;
+        if (acquisitionResult.IsFailure)
+            return acquisitionResult.Error;
 
         var notFutureResult = initialAcquisitionDate.ValidateNotInFuture(nameof(initialAcquisitionDate));
-        if (notFutureResult.IsFailure) return notFutureResult.Error;
+        if (notFutureResult.IsFailure)
+            return notFutureResult.Error;
 
         var serialResult = serialNumber.Validate(nameof(serialNumber));
-        if (serialResult.IsFailure) return serialResult.Error;
+        if (serialResult.IsFailure)
+            return serialResult.Error;
 
         var statusResult = ItemStatus.Available.ValidateDefined(nameof(ItemStatus));
-        if (statusResult.IsFailure) return statusResult.Error;
+        if (statusResult.IsFailure)
+            return statusResult.Error;
 
-        var conditionResult = condition.ValidateDefined(nameof(condition));
-        if (conditionResult.IsFailure) return conditionResult.Error;
-
-        var conditionNotDefaultResult = condition.ValidateNotDefault(nameof(condition));
-        if (conditionNotDefaultResult.IsFailure) return conditionNotDefaultResult.Error;
+        var conditionValidation = ValidateCondition(condition);
+        if (conditionValidation.IsFailure)
+            return conditionValidation.Error;
 
         return new InventoryItem(
             new InventoryItemId(default),
@@ -84,7 +92,8 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
             initialAcquisitionDate,
             serialResult.Value,
             ItemStatus.Available,
-            condition);
+            condition,
+            communityId: communityId);
     }
 
     public static InventoryItem Create(
@@ -97,11 +106,9 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         Condition condition,
         MemberId? currentHolderId,
         DateTime? lastBorrowedDate,
-        DateTime? reservationDate,
-        MemberId? reservationMemberId,
         int loanCount = 0,
         TimeSpan totalUsageTime = default,
-        bool isUnderRepair = false)
+        int communityId = 0)
     {
         return new InventoryItem(
             id,
@@ -113,11 +120,9 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
             condition,
             currentHolderId,
             lastBorrowedDate,
-            reservationDate,
-            reservationMemberId,
             loanCount,
             totalUsageTime,
-            isUnderRepair);
+            communityId);
     }
 
     public Result Loan(MemberId memberId)
@@ -134,14 +139,10 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         if (Status == ItemStatus.Lost)
             return new DomainError(nameof(Status), "Tool is lost and cannot be borrowed.");
 
-        if (ReservationMemberId is not null && ReservationMemberId != memberId)
-            return new DomainError(nameof(ReservationMemberId), "Tool is reserved by another member.");
-
         CurrentHolderId = memberId;
         Status = ItemStatus.Loaned;
         LastBorrowedDate = DateTime.UtcNow;
         LoanCount++;
-        ClearReservation();
 
         AddDomainEvent(new ItemLoanedDomainEvent(Id, memberId, LastBorrowedDate.Value));
         return Result.Success();
@@ -152,11 +153,9 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         if (!Status.Equals(ItemStatus.Loaned))
             return new DomainError(nameof(Status), "Tool is not currently loaned out.");
 
-        var conditionResult = returnedCondition.ValidateDefined(nameof(returnedCondition));
-        if (conditionResult.IsFailure) return conditionResult.Error;
-
-        var notDefaultResult = returnedCondition.ValidateNotDefault(nameof(returnedCondition));
-        if (notDefaultResult.IsFailure) return notDefaultResult.Error;
+        var conditionValidation = ValidateCondition(returnedCondition);
+        if (conditionValidation.IsFailure)
+            return conditionValidation.Error;
 
         if (LastBorrowedDate.HasValue)
             TotalUsageTime += DateTime.UtcNow - LastBorrowedDate.Value;
@@ -170,49 +169,71 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         return Result.Success();
     }
 
-    public Result Reserve(DateTime reserveDate, MemberId member)
+    private static Result ValidateCondition(Condition condition)
     {
-        if (ReservationDate is not null)
-            return new DomainError(nameof(ReservationDate), "Tool is already reserved.");
+        var conditionResult = condition.ValidateDefined(nameof(condition));
+        if (conditionResult.IsFailure)
+            return conditionResult.Error;
 
-        if (member is null)
-            return new ValidationError(nameof(member), "Member is required.");
+        var notDefaultResult = condition.ValidateNotDefault(nameof(condition));
+        if (notDefaultResult.IsFailure)
+            return notDefaultResult.Error;
 
+        return Result.Success();
+    }
+
+    public Result Reserve()
+    {
         if (Status != ItemStatus.Available)
             return new DomainError(nameof(Status), "Only available tools can be reserved.");
 
-        if (reserveDate == default || reserveDate <= DateTime.UtcNow)
-            return new ValidationError(nameof(reserveDate), "Reservation date must be in the future.");
-
-        if (reserveDate > DateTime.UtcNow.AddDays(28))
-            return new DomainError(nameof(reserveDate), "Tool cannot be reserved more than 28 days in advance.");
-
-        ReservationDate = reserveDate;
-        ReservationMemberId = member;
         Status = ItemStatus.Reserved;
         return Result.Success();
     }
 
-    public void ClearReservation()
+    public Result ReleaseHold()
     {
-        ReservationDate = null;
-        ReservationMemberId = null;
+        if (Status != ItemStatus.Reserved)
+            return new DomainError(nameof(Status), "Only a reserved tool can be released.");
+
+        Status = ItemStatus.Available;
+        return Result.Success();
     }
 
-    public Result MarkAsLost(MemberId reporter)
+    public Result MarkAsLost(MemberId reportedById)
     {
         if (Status.Equals(ItemStatus.Lost))
             return new DomainError(nameof(Status), "Tool is already marked as lost.");
 
+        if (reportedById is null)
+            return new ValidationError(nameof(reportedById), "Reported by ID is required.");
+
+        var previousHolderId = CurrentHolderId;
+
+        if (_currentRepair is { IsOpen: true })
+        {
+            var cancelResult = _currentRepair.Cancel();
+            if (cancelResult.IsFailure)
+                return cancelResult.Error;
+        }
+
         CurrentHolderId = null;
         Status = ItemStatus.Lost;
+
+        AddDomainEvent(new ItemLostDomainEvent(Id, reportedById, previousHolderId));
         return Result.Success();
     }
 
     public Result MarkForRepair(MemberId reportedById, string description)
     {
-        if (IsUnderRepair)
-            return new DomainError(nameof(IsUnderRepair), "Tool is already marked for repair.");
+        if (Status == ItemStatus.Loaned)
+            return new DomainError(nameof(Status), "Return the tool before you mark it for repair.");
+
+        if (Status == ItemStatus.Lost)
+            return new DomainError(nameof(Status), "A lost tool cannot be marked for repair.");
+
+        if (_currentRepair is { IsOpen: true })
+            return new DomainError("RepairStatus", "Tool is already marked for repair.");
 
         if (reportedById is null)
             return new ValidationError(nameof(reportedById), "Reported by ID is required.");
@@ -221,27 +242,40 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
         if (descriptionResult.IsFailure)
             return descriptionResult.Error;
 
-        IsUnderRepair = true;
+        var createResult = MaintenanceRecord.Create(Id, reportedById, descriptionResult.Value, CommunityId);
+        if (createResult.IsFailure)
+            return createResult.Error;
+
+        _currentRepair = createResult.Value;
         Status = ItemStatus.UnderMaintenance;
 
         AddDomainEvent(new ToolMarkedForRepairEvent(Id, reportedById, descriptionResult.Value));
         return Result.Success();
     }
 
-    public Result CompleteRepair(Condition newCondition)
+    public Result CompleteRepair(MemberId completedById, Condition newCondition)
     {
-        if (!IsUnderRepair)
-            return new DomainError(nameof(IsUnderRepair), "Tool is not under repair.");
+        if (_currentRepair is not { IsOpen: true } repair)
+            return new DomainError("RepairStatus", "Tool is not under repair.");
 
-        var conditionResult = newCondition.ValidateDefined(nameof(newCondition));
-        if (conditionResult.IsFailure) return conditionResult.Error;
+        if (completedById is null)
+            return new ValidationError(nameof(completedById), "Completed by ID is required.");
 
-        var notDefaultResult = newCondition.ValidateNotDefault(nameof(newCondition));
-        if (notDefaultResult.IsFailure) return notDefaultResult.Error;
+        var conditionValidation = ValidateCondition(newCondition);
+        if (conditionValidation.IsFailure)
+            return conditionValidation.Error;
 
-        IsUnderRepair = false;
+        if (repair.Status == MaintenanceStatus.Reported)
+            repair.StartWork();
+
+        var completeResult = repair.Complete(completedById, newCondition);
+        if (completeResult.IsFailure)
+            return completeResult.Error;
+
         Condition = newCondition;
         Status = ItemStatus.Available;
+
+        AddDomainEvent(new ToolRepairedEvent(Id, completedById, newCondition));
         return Result.Success();
     }
 }

@@ -10,7 +10,8 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         DateTime expiryDate,
         ReservationStatus status,
         bool isConfirmed,
-        int queuePosition) : base(id)
+        int queuePosition,
+        int communityId = 0) : base(id)
     {
         ItemId = itemId;
         MemberId = memberId;
@@ -19,6 +20,7 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         Status = status;
         IsConfirmed = isConfirmed;
         QueuePosition = queuePosition;
+        CommunityId = communityId;
     }
 
     public InventoryItemId ItemId { get; }
@@ -28,13 +30,15 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
     public ReservationStatus Status { get; private set; }
     public bool IsConfirmed { get; private set; }
     public int QueuePosition { get; private set; }
+    public int CommunityId { get; private set; }
 
     public static Result<Reservation> Create(
         InventoryItemId itemId,
         MemberId memberId,
         DateTime reservationDate,
         DateTime expiryDate,
-        int queuePosition)
+        int queuePosition,
+        int communityId = 0)
     {
         if (itemId is null)
             return new ValidationError(nameof(itemId), "Item ID is required.");
@@ -53,17 +57,50 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             expiryDate,
             ReservationStatus.Pending,
             false,
-            queuePosition);
+            queuePosition,
+            communityId);
     }
 
+    public const int DefaultMaxLoanReservationDays = 14;
+
+    /// <summary>
+    /// Policy-driven factory. <paramref name="maxLoanReservationDays"/> is
+    /// taken from the active <see cref="Aggregates.PolicyAggregate.Policy"/> at
+    /// the moment of reservation and used to derive <see cref="ExpiryDate"/>.
+    /// Raises <see cref="ReservationCreatedDomainEvent"/> on success.
+    /// </summary>
     public static Result<Reservation> Create(
         InventoryItemId itemId,
         MemberId memberId,
-        DateTime reservationDate)
+        DateTime reservationDate,
+        int maxLoanReservationDays,
+        int communityId = 0,
+        int queuePosition = 1)
     {
-        var expiryDate = reservationDate.AddDays(14);
-        return Create(itemId, memberId, reservationDate, expiryDate, 1);
+        if (maxLoanReservationDays <= 0)
+            return new ValidationError(nameof(maxLoanReservationDays), "Max loan reservation days must be positive.");
+        if (queuePosition <= 0)
+            return new ValidationError(nameof(queuePosition), "Queue position must be positive.");
+
+        var expiryDate = reservationDate.AddDays(maxLoanReservationDays);
+        var reservation = Create(itemId, memberId, reservationDate, expiryDate, queuePosition, communityId);
+        if (reservation.IsSuccess)
+            reservation.Value.AddDomainEvent(new ReservationCreatedDomainEvent(
+                reservation.Value.Id, itemId, memberId, reservationDate, queuePosition));
+        return reservation;
     }
+
+    /// <summary>
+    /// Backward-compatible default factory. Uses the legacy 14-day reservation
+    /// expiry. Prefer the Policy-driven overload above in handlers that have
+    /// access to the active Policy.
+    /// </summary>
+    public static Result<Reservation> Create(
+        InventoryItemId itemId,
+        MemberId memberId,
+        DateTime reservationDate,
+        int communityId = 0)
+        => Create(itemId, memberId, reservationDate, DefaultMaxLoanReservationDays, communityId);
 
     public static Reservation Create(
         ReservationId id,
@@ -73,7 +110,8 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         DateTime expiryDate,
         ReservationStatus status,
         bool isConfirmed,
-        int queuePosition)
+        int queuePosition,
+        int communityId = 0)
     {
         return new Reservation(
             id,
@@ -83,7 +121,8 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             expiryDate,
             status,
             isConfirmed,
-            queuePosition);
+            queuePosition,
+            communityId);
     }
 
     public Result ConfirmPickup()
@@ -95,6 +134,12 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         Status = ReservationStatus.Confirmed;
 
         AddDomainEvent(new ReservationConfirmedEvent(Id, ItemId, MemberId));
+        // The pickup reminder is a domain-level cross-aggregate signal: it tells
+        // the InventoryItem to be held (Available -> Reserved) for the confirmed
+        // pickup. Using ReservationDate as the planned pickup date - the event
+        // payload is consumed by PickupReminderHandler to perform the side effect
+        // on the InventoryItem aggregate.
+        AddDomainEvent(new PickupReminderEvent(Id, ItemId, MemberId, ReservationDate));
         return Result.Success();
     }
 
@@ -127,9 +172,14 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         return Result.Success();
     }
 
-    public void MoveDownInQueue()
+    /// <summary>
+    /// Moves the reservation one slot closer to the front of the queue. Called
+    /// when a reservation ahead of it is cancelled/removed.
+    /// </summary>
+    public void MoveUpInQueue()
     {
-        QueuePosition++;
+        if (QueuePosition > 1)
+            QueuePosition--;
     }
 
     public void NotifyNextInLine(string reason)

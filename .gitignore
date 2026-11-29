@@ -416,3 +416,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Local NuGet configuration (contains env-var token references)
+NuGet.Config

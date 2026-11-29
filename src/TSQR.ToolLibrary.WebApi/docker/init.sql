@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS Tools (
     ManufacturerId INTEGER NOT NULL REFERENCES Manufacturers(Id),
     ToolType INTEGER NOT NULL,
     AmortizationRate INTEGER NOT NULL,
-    Metadata TEXT
+    Metadata TEXT,
+    CONSTRAINT CK_Tools_ToolType CHECK (ToolType BETWEEN 0 AND 6),
+    CONSTRAINT CK_Tools_AmortizationRate CHECK (AmortizationRate BETWEEN 0 AND 3)
 );
 
 CREATE TABLE IF NOT EXISTS Locations (
@@ -24,7 +26,9 @@ CREATE TABLE IF NOT EXISTS ToolScarcityByLocation (
     ToolId INTEGER NOT NULL REFERENCES Tools(Id),
     LocationId INTEGER NOT NULL REFERENCES Locations(Id),
     ScarcityLevel INTEGER NOT NULL,
-    PRIMARY KEY (ToolId, LocationId)
+    PRIMARY KEY (ToolId, LocationId),
+    CONSTRAINT CK_ToolScarcityByLocation_ScarcityLevel
+        CHECK (ScarcityLevel BETWEEN 0 AND 4)
 );
 
 CREATE TABLE IF NOT EXISTS Members (
@@ -42,7 +46,10 @@ CREATE TABLE IF NOT EXISTS Members (
     VerificationDate TIMESTAMP,
     MembershipType INTEGER,
     StartDate TIMESTAMP,
-    EndDate TIMESTAMP
+    EndDate TIMESTAMP,
+    CONSTRAINT CK_Members_Status CHECK (Status BETWEEN 0 AND 3),
+    CONSTRAINT CK_Members_MembershipType
+        CHECK (MembershipType IS NULL OR MembershipType BETWEEN 0 AND 4)
 );
 
 CREATE TABLE IF NOT EXISTS InventoryItems (
@@ -55,11 +62,11 @@ CREATE TABLE IF NOT EXISTS InventoryItems (
     Condition INTEGER NOT NULL,
     CurrentHolderId INTEGER REFERENCES Members(Id),
     LastBorrowedDate TIMESTAMP,
-    ReservationDate TIMESTAMP,
-    ReservationMemberId INTEGER REFERENCES Members(Id),
     LoanCount INTEGER NOT NULL DEFAULT 0,
     TotalUsageTimeTicks BIGINT NOT NULL DEFAULT 0,
-    IsUnderRepair BOOLEAN NOT NULL DEFAULT FALSE
+    IsUnderRepair BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT CK_InventoryItems_Status CHECK (Status BETWEEN 0 AND 5),
+    CONSTRAINT CK_InventoryItems_Condition CHECK (Condition BETWEEN 0 AND 5)
 );
 
 CREATE TABLE IF NOT EXISTS Reservations (
@@ -70,7 +77,8 @@ CREATE TABLE IF NOT EXISTS Reservations (
     ExpiryDate TIMESTAMP NOT NULL,
     Status INTEGER NOT NULL,
     IsConfirmed BOOLEAN NOT NULL DEFAULT FALSE,
-    QueuePosition INTEGER NOT NULL DEFAULT 0
+    QueuePosition INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT CK_Reservations_Status CHECK (Status BETWEEN 0 AND 5)
 );
 
 CREATE TABLE IF NOT EXISTS MaintenanceRecords (
@@ -82,8 +90,73 @@ CREATE TABLE IF NOT EXISTS MaintenanceRecords (
     Status INTEGER NOT NULL,
     CompletedById INTEGER REFERENCES Members(Id),
     CompletedDate TIMESTAMP,
-    ResultingCondition INTEGER
+    ResultingCondition INTEGER,
+    CONSTRAINT CK_MaintenanceRecords_Status CHECK (Status BETWEEN 0 AND 4),
+    CONSTRAINT CK_MaintenanceRecords_ResultingCondition
+        CHECK (ResultingCondition IS NULL OR ResultingCondition BETWEEN 0 AND 5)
 );
+
+CREATE TABLE IF NOT EXISTS Policies (
+    Id SERIAL PRIMARY KEY,
+    ToolType INTEGER NOT NULL,
+    -- NULL = global policy for the tool type; non-NULL = location-specific override.
+    -- Lookup fallback: (ToolType, LocationId) exact match wins, else the
+    -- (ToolType, LocationId IS NULL) global one.
+    LocationId INTEGER REFERENCES Locations(Id),
+    Name VARCHAR(200) NOT NULL,
+    Description VARCHAR(1000) NOT NULL,
+    LateFeePerDay NUMERIC(10,2) NOT NULL,
+    MaxLoanDurationDays INTEGER NOT NULL,
+    MaxRenewalCount INTEGER NOT NULL,
+    MaxLoanReservationDays INTEGER NOT NULL,
+    CONSTRAINT CK_Policies_ToolType CHECK (ToolType BETWEEN 0 AND 6)
+);
+
+CREATE TABLE IF NOT EXISTS Loans (
+    Id SERIAL PRIMARY KEY,
+    MemberId INTEGER NOT NULL REFERENCES Members(Id),
+    CheckoutDate TIMESTAMP NOT NULL,
+    DueDate TIMESTAMP NOT NULL,
+    ItemId INTEGER NOT NULL REFERENCES InventoryItems(Id),
+    Status INTEGER NOT NULL,
+    ReturnedDate TIMESTAMP,
+    FineAccrued NUMERIC(10,2) NOT NULL DEFAULT 0,
+    -- Late fee rate snapshotted from the active Policy at checkout time. A
+    -- policy change after a loan has begun does NOT retroactively affect
+    -- in-flight loans - this is the DDD-correct way to capture policy at a
+    -- domain action.
+    LateFeePerDay NUMERIC(10,2) NOT NULL DEFAULT 1.00,
+    RenewalCount INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 5)
+);
+
+CREATE TABLE IF NOT EXISTS OutboxMessages (
+    EventId UUID PRIMARY KEY,
+    EventType VARCHAR(500) NOT NULL,
+    Payload TEXT NOT NULL,
+    OccurredOn TIMESTAMPTZ NOT NULL,
+    ProcessedOn TIMESTAMPTZ,
+    Attempts INTEGER NOT NULL DEFAULT 0,
+    LastError TEXT,
+    NextAttemptOn TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS IX_Members_Email
+    ON Members (Email);
+CREATE INDEX IF NOT EXISTS IX_InventoryItems_Status
+    ON InventoryItems (Status);
+CREATE INDEX IF NOT EXISTS IX_InventoryItems_CurrentHolderId
+    ON InventoryItems (CurrentHolderId);
+CREATE INDEX IF NOT EXISTS IX_Reservations_ItemId
+    ON Reservations (ItemId);
+CREATE INDEX IF NOT EXISTS IX_Loans_MemberId
+    ON Loans (MemberId);
+CREATE INDEX IF NOT EXISTS IX_Loans_Status
+    ON Loans (Status);
+
+CREATE INDEX IF NOT EXISTS IX_OutboxMessages_Pending
+    ON OutboxMessages (NextAttemptOn)
+    WHERE ProcessedOn IS NULL;
 
 -- Seed: Manufacturers
 INSERT INTO Manufacturers (Name) VALUES
@@ -161,22 +234,22 @@ INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, Phone
 
 -- Seed: InventoryItems (Status: 1=Available,2=Reserved,3=Loaned,4=UnderMaintenance,5=Lost)
 -- (Condition: 1=New,2=Good,3=Fair,4=Repaired,5=Poor)
-INSERT INTO InventoryItems (ToolId, OriginalOwnerId, InitialAcquisitionDate, SerialNumber, Status, Condition, CurrentHolderId, LastBorrowedDate, ReservationDate, ReservationMemberId, LoanCount, TotalUsageTimeTicks, IsUnderRepair) VALUES
-    (1, 2, '2024-01-15 09:00:00', 'DW-HAM-001', 3, 2, 2, '2024-11-20 10:00:00', NULL, NULL, 8, 864000000000, FALSE),
-    (3, 2, '2024-01-15 09:00:00', 'DW-DRL-001', 1, 1, NULL, NULL, NULL, NULL, 3, 144000000000, FALSE),
-    (3, 3, '2024-02-01 10:00:00', 'DW-DRL-002', 4, 3, NULL, NULL, NULL, NULL, 5, 432000000000, TRUE),
-    (4, 4, '2024-03-01 11:00:00', 'MK-SAW-001', 3, 2, 4, '2024-12-01 09:00:00', NULL, NULL, 2, 720000000000, FALSE),
-    (5, 5, '2024-01-20 08:00:00', 'ST-SHV-001', 1, 2, NULL, NULL, NULL, NULL, 12, 864000000000, FALSE),
-    (7, 2, '2024-04-01 14:00:00', 'BS-LVL-001', 2, 1, NULL, NULL, '2024-12-15 09:00:00', 6, 0, 0, FALSE),
-    (9, 8, '2024-05-01 09:00:00', 'ML-PW-001', 1, 1, NULL, NULL, NULL, NULL, 0, 0, FALSE),
-    (10, 3, '2024-02-15 10:00:00', 'DW-WLD-001', 4, 2, NULL, NULL, NULL, NULL, 1, 288000000000, TRUE),
-    (13, 4, '2024-06-01 11:00:00', 'MK-GRND-001', 1, 2, NULL, NULL, NULL, NULL, 4, 216000000000, FALSE),
-    (14, 8, '2024-07-01 13:00:00', 'BS-HEDGE-001', 3, 1, 8, '2024-12-05 08:00:00', NULL, NULL, 1, 720000000000, FALSE),
-    (17, 2, '2024-08-01 09:00:00', 'BS-JIG-001', 1, 1, NULL, NULL, NULL, NULL, 0, 0, FALSE),
-    (19, 5, '2024-03-15 08:00:00', 'ST-WB-001', 1, 2, NULL, NULL, NULL, NULL, 10, 0, FALSE),
-    (20, 5, '2024-09-01 10:00:00', 'DW-GEN-001', 1, 1, NULL, NULL, NULL, NULL, 0, 0, FALSE),
-    (2, 10, '2024-10-01 09:00:00', 'ST-SCR-001', 1, 1, NULL, NULL, NULL, NULL, 0, 0, FALSE),
-    (6, 10, '2024-10-01 09:00:00', 'ST-RAKE-001', 1, 1, NULL, NULL, NULL, NULL, 0, 0, FALSE);
+INSERT INTO InventoryItems (ToolId, OriginalOwnerId, InitialAcquisitionDate, SerialNumber, Status, Condition, CurrentHolderId, LastBorrowedDate, LoanCount, TotalUsageTimeTicks, IsUnderRepair) VALUES
+    (1, 2, '2024-01-15 09:00:00', 'DW-HAM-001', 3, 2, 2, '2024-11-20 10:00:00', 8, 864000000000, FALSE),
+    (3, 2, '2024-01-15 09:00:00', 'DW-DRL-001', 1, 1, NULL, NULL, 3, 144000000000, FALSE),
+    (3, 3, '2024-02-01 10:00:00', 'DW-DRL-002', 4, 3, NULL, NULL, 5, 432000000000, TRUE),
+    (4, 4, '2024-03-01 11:00:00', 'MK-SAW-001', 3, 2, 4, '2024-12-01 09:00:00', 2, 720000000000, FALSE),
+    (5, 5, '2024-01-20 08:00:00', 'ST-SHV-001', 1, 2, NULL, NULL, 12, 864000000000, FALSE),
+    (7, 2, '2024-04-01 14:00:00', 'BS-LVL-001', 2, 1, NULL, NULL, 0, 0, FALSE),
+    (9, 8, '2024-05-01 09:00:00', 'ML-PW-001', 1, 1, NULL, NULL, 0, 0, FALSE),
+    (10, 3, '2024-02-15 10:00:00', 'DW-WLD-001', 4, 2, NULL, NULL, 1, 288000000000, TRUE),
+    (13, 4, '2024-06-01 11:00:00', 'MK-GRND-001', 1, 2, NULL, NULL, 4, 216000000000, FALSE),
+    (14, 8, '2024-07-01 13:00:00', 'BS-HEDGE-001', 3, 1, 8, '2024-12-05 08:00:00', 1, 720000000000, FALSE),
+    (17, 2, '2024-08-01 09:00:00', 'BS-JIG-001', 1, 1, NULL, NULL, 0, 0, FALSE),
+    (19, 5, '2024-03-15 08:00:00', 'ST-WB-001', 1, 2, NULL, NULL, 10, 0, FALSE),
+    (20, 5, '2024-09-01 10:00:00', 'DW-GEN-001', 1, 1, NULL, NULL, 0, 0, FALSE),
+    (2, 10, '2024-10-01 09:00:00', 'ST-SCR-001', 1, 1, NULL, NULL, 0, 0, FALSE),
+    (6, 10, '2024-10-01 09:00:00', 'ST-RAKE-001', 1, 1, NULL, NULL, 0, 0, FALSE);
 
 -- Seed: Reservations (Status: 1=Pending,2=Confirmed,3=Active,4=Cancelled,5=Completed)
 INSERT INTO Reservations (ItemId, MemberId, ReservationDate, ExpiryDate, Status, IsConfirmed, QueuePosition) VALUES
@@ -186,6 +259,16 @@ INSERT INTO Reservations (ItemId, MemberId, ReservationDate, ExpiryDate, Status,
     (7, 2, '2024-12-08 11:00:00', '2024-12-18 11:00:00', 5, TRUE, 0),
     (13, 6, '2024-12-09 08:00:00', '2024-12-19 08:00:00', 4, FALSE, 0),
     (9, 8, '2024-12-11 15:00:00', '2024-12-25 15:00:00', 1, FALSE, 0);
+
+-- Seed: Policies (one global policy per ToolType; LocationId IS NULL = global)
+-- (ToolType: 1=HandTool,2=PowerTool,3=GardeningTool,4=ConstructionTool,5=SpecialtyTool,6=Other)
+INSERT INTO Policies (ToolType, LocationId, Name, Description, LateFeePerDay, MaxLoanDurationDays, MaxRenewalCount, MaxLoanReservationDays) VALUES
+    (1, NULL, 'Hand tool policy',       'Default lending policy for hand tools',          0.50, 7, 2, 14),
+    (2, NULL, 'Power tool policy',      'Default lending policy for power tools',         1.50, 5, 1, 10),
+    (3, NULL, 'Gardening tool policy',  'Default lending policy for gardening tools',     0.75, 7, 2, 14),
+    (4, NULL, 'Construction tool policy', 'Default lending policy for construction tools', 0.75, 7, 2, 14),
+    (5, NULL, 'Specialty tool policy', 'Default lending policy for specialty tools',      3.00, 3, 0,  7),
+    (6, NULL, 'Other tool policy',      'Default lending policy for other tools',         0.50, 7, 2, 14);
 
 -- Seed: MaintenanceRecords (Status: 1=Reported,2=InProgress,3=Completed)
 INSERT INTO MaintenanceRecords (ItemId, ReportedById, ReportedDate, Description, Status, CompletedById, CompletedDate, ResultingCondition) VALUES

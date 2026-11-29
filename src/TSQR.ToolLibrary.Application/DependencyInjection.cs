@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<SuspendMemberCommand, Result>, SuspendMemberCommandHandler>();
         services.AddScoped<IInteractor<BanMemberCommand, Result>, BanMemberCommandHandler>();
         services.AddScoped<IInteractor<ReinstateMemberCommand, Result>, ReinstateMemberCommandHandler>();
+        services.AddScoped<IInteractor<LinkMemberAccountCommand, Result>, LinkMemberAccountCommandHandler>();
         return services;
     }
 
@@ -46,6 +47,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IInteractor<LoanToolCommand, Result>, LoanToolCommandHandler>();
         services.AddScoped<IInteractor<MarkLoanAsNotReturnedCommand, Result>, MarkLoanAsNotReturnedCommandHandler>();
+        services.AddScoped<IInteractor<RenewLoanCommand, Result>, RenewLoanCommandHandler>();
         return services;
     }
 
@@ -60,13 +62,25 @@ public static class DependencyInjection
 
     public static IServiceCollection AddDomainEventFeatures(this IServiceCollection services)
     {
+        services.AddScoped<DomainEventOrchestrator>();
+        services.AddScoped<IDomainEventCollector, DomainEventCollector>();
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.AddScoped<IDomainEventHandler<ReservationCancelledEvent>, ReservationCancelledEventHandler>();
         services.AddScoped<IDomainEventHandler<ToolReturnedEvent>, ToolReturnedEventHandler>();
+        services.AddScoped<IDomainEventHandler<InventoryItemRequiredEvent>, InventoryItemRequiredEventHandler>();
+        services.AddScoped<IDomainEventHandler<LoanCreatedDomainEvent>, LoanCreatedDomainEventHandler>();
+        services.AddScoped<IDomainEventHandler<ReservationCreatedDomainEvent>, ReservationCreatedDomainEventHandler>();
         services.AddScoped<IDomainEventHandler<ToolMarkedForRepairEvent>, ToolMarkedForRepairNotificationHandler>();
+        services.AddScoped<IDomainEventHandler<ItemLostDomainEvent>, ItemLostEventHandler>();
         services.AddScoped<IDomainEventHandler<NextInLineNotificationEvent>, NextInLineNotificationHandler>();
         services.AddScoped<IDomainEventHandler<PickupReminderEvent>, PickupReminderHandler>();
-        services.AddScoped<IDomainEventHandler<ReturnReminderEvent>, ReturnReminderHandler>();
+        services.AddScoped<IPostCommitDomainEventHandler<ReturnReminderEvent>, ReturnReminderHandler>();
+        services.AddScoped<IDomainEventHandler<ToolRegisteredEvent>, DomainEventAuditHandler<ToolRegisteredEvent>>();
+        services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, DomainEventAuditHandler<ItemLoanedDomainEvent>>();
+        services.AddScoped<IDomainEventHandler<LoanOverdueDomainEvent>, DomainEventAuditHandler<LoanOverdueDomainEvent>>();
+        services.AddScoped<IDomainEventHandler<ReservationConfirmedEvent>, DomainEventAuditHandler<ReservationConfirmedEvent>>();
+        services.AddScoped<IDomainEventHandler<ToolRepairedEvent>, DomainEventAuditHandler<ToolRepairedEvent>>();
+        services.AddScoped<IDomainEventHandler<MemberVerifiedEvent>, DomainEventAuditHandler<MemberVerifiedEvent>>();
         return services;
     }
 

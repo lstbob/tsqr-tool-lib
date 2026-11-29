@@ -11,11 +11,12 @@ public record RegisterMemberCommand(
     string Email,
     string PhoneNumber,
     MemberStatus Status,
-    MembershipRecord? Record = null);
+    MembershipRecord? Record = null,
+    int CommunityId = 1);
 
 public class RegisterMemberCommandHandler(
     IRepository<MemberAgg, MemberId> memberRepository,
-    IDomainEventDispatcher eventDispatcher)
+    DomainEventOrchestrator orchestrator)
     : IInteractor<RegisterMemberCommand, Result<MemberId>>
 {
     public async Task<Result<MemberId>> ExecuteAsync(RegisterMemberCommand command, CancellationToken cancellationToken)
@@ -29,17 +30,15 @@ public class RegisterMemberCommandHandler(
             command.Email,
             command.PhoneNumber,
             command.Status,
-            command.Record);
+            command.Record,
+            command.CommunityId);
 
         if (memberResult.IsFailure)
             return memberResult.Error;
 
         var member = memberResult.Value;
         await memberRepository.AddAsync(member, cancellationToken);
-        await memberRepository.UnitOfWork.SaveChangesAsync(cancellationToken);
-
-        await eventDispatcher.DispatchAsync(member.DomainEvents, cancellationToken);
-        member.ClearDomainEvents();
+        await orchestrator.SaveEntitiesAsync(member, cancellationToken);
 
         return member.Id;
     }
