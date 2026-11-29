@@ -41,9 +41,9 @@ public class RegisterToolCommandHandler(
             return toolResult.Error;
 
         var tool = toolResult.Value;
+        await toolRepository.AddAsync(tool, cancellationToken);
         tool.AddDomainEvent(new InventoryItemRequiredEvent(
             tool.Id, command.OwnerId, command.SerialNumber, command.InitialCondition, command.CommunityId));
-        await toolRepository.AddAsync(tool, cancellationToken);
         await orchestrator.SaveEntitiesAsync(tool, cancellationToken);
 
         return tool.Id;
