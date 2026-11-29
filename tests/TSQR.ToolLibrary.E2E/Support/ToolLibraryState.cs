@@ -1,0 +1,14 @@
+namespace TSQR.ToolLibrary.E2E.Support;
+
+public sealed class ToolLibraryState
+{
+    public int ToolId { get; set; }
+
+    public int ItemId { get; set; }
+
+    public int ReservationId { get; set; }
+
+    public string Model { get; set; } = string.Empty;
+
+    public string SerialNumber { get; set; } = string.Empty;
+}
