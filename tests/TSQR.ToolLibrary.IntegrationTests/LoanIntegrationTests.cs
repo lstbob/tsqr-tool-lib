@@ -25,6 +25,31 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
     }
 
     [Fact]
+    public async Task Return_ends_the_loan_and_the_member_can_loan_the_item_again()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 1);
+        using var client = ClientFor(subject, "tools.operate");
+
+        var first = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var returned = await client.PostAsJsonAsync("/api/tools/return", new { ItemId = itemId, ReturnedCondition = 2 });
+        Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
+        var second = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var returnedLoans = await Database.ScalarAsync<long>(
+            "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 1 AND Status = 2 AND FineAccrued = 0",
+            ("itemId", itemId));
+        var activeLoans = await Database.ScalarAsync<long>(
+            "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 1 AND Status = 1",
+            ("itemId", itemId));
+        Assert.Equal(1, returnedLoans);
+        Assert.Equal(1, activeLoans);
+    }
+
+    [Fact]
     public async Task List_loans_returns_loaned_items_page()
     {
         var (toolId, itemId, _) = await CreateAvailableItemAsync();

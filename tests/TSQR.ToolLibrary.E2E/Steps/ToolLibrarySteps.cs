@@ -67,6 +67,10 @@ public sealed class ToolLibrarySteps(ToolLibraryApi api, ToolLibraryState tool)
     public Task WhenILoanTheRegisteredItemToMember(int memberId) =>
         api.SendAsync(HttpMethod.Post, "/api/tools/loan", JsonSerializer.Serialize(new { itemId = tool.ItemId, memberId }));
 
+    [When("I return the registered item")]
+    public Task WhenIReturnTheRegisteredItem() =>
+        api.SendAsync(HttpMethod.Post, "/api/tools/return", JsonSerializer.Serialize(new { itemId = tool.ItemId, returnedCondition = 2 }));
+
     [Then("the response JSON {string} is the registered {string}")]
     public void ThenTheResponseJsonIsTheRegistered(string jsonPath, string name)
     {
