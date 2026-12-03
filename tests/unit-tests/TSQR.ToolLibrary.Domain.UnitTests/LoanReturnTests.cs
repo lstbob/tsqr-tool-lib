@@ -25,15 +25,16 @@ public class LoanReturnTests
     [Fact]
     public async Task A_return_ends_the_active_loan_of_the_item()
     {
-        var loan = MakeLoan(Now.AddDays(5));
+        var returnEvent = ReturnEvent();
+        var loan = MakeLoan(returnEvent.OccurredOn.AddDays(5));
         var loans = new FakeLoanRepository(loan);
         var handler = new ToolReturnedEventHandler(loans, new FakeReservationRepository());
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(returnEvent, CancellationToken.None);
 
         Assert.NotEqual(LoanStatus.Active, loan.Status);
         Assert.NotEqual(default, loan.ReturnedDate);
-        Assert.Equal(Now, loan.ReturnedDate);
+        Assert.Equal(returnEvent.OccurredOn, loan.ReturnedDate);
         Assert.Equal(1, loans.UpdateCallCount);
         Assert.Same(loan, loans.Updated.Single());
     }
@@ -41,26 +42,27 @@ public class LoanReturnTests
     [Fact]
     public async Task A_late_return_records_the_fine_from_the_loans_late_fee_per_day()
     {
-        var due = Now.AddDays(-3);
-        var loan = MakeLoan(due, lateFeePerDay: 2.50m);
+        var returnEvent = ReturnEvent();
+        var loan = MakeLoan(returnEvent.OccurredOn.AddDays(-3), lateFeePerDay: 2.50m);
         var loans = new FakeLoanRepository(loan);
         var handler = new ToolReturnedEventHandler(loans, new FakeReservationRepository());
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(returnEvent, CancellationToken.None);
 
         Assert.Equal(LoanStatus.Overdue, loan.Status);
         Assert.Equal(7.50m, loan.FineAccrued);
-        Assert.Equal(Now, loan.ReturnedDate);
+        Assert.Equal(returnEvent.OccurredOn, loan.ReturnedDate);
         Assert.Equal(1, loans.UpdateCallCount);
     }
 
     [Fact]
     public async Task A_late_return_rounds_partial_days_up()
     {
-        var loan = MakeLoan(Now.AddDays(-2).AddHours(-1), lateFeePerDay: 2.50m);
+        var returnEvent = ReturnEvent();
+        var loan = MakeLoan(returnEvent.OccurredOn.AddDays(-2).AddHours(-1), lateFeePerDay: 2.50m);
         var handler = new ToolReturnedEventHandler(new FakeLoanRepository(loan), new FakeReservationRepository());
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(returnEvent, CancellationToken.None);
 
         Assert.Equal(7.50m, loan.FineAccrued);
     }
@@ -68,15 +70,16 @@ public class LoanReturnTests
     [Fact]
     public async Task An_on_time_return_records_no_fine()
     {
-        var loan = MakeLoan(Now.AddDays(5), lateFeePerDay: 2.50m);
+        var returnEvent = ReturnEvent();
+        var loan = MakeLoan(returnEvent.OccurredOn.AddDays(5), lateFeePerDay: 2.50m);
         var loans = new FakeLoanRepository(loan);
         var handler = new ToolReturnedEventHandler(loans, new FakeReservationRepository());
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(returnEvent, CancellationToken.None);
 
         Assert.Equal(LoanStatus.Returned, loan.Status);
         Assert.Equal(0m, loan.FineAccrued);
-        Assert.Equal(Now, loan.ReturnedDate);
+        Assert.Equal(returnEvent.OccurredOn, loan.ReturnedDate);
         Assert.Equal(1, loans.UpdateCallCount);
     }
 
@@ -86,7 +89,7 @@ public class LoanReturnTests
         var loans = new FakeLoanRepository(null);
         var handler = new ToolReturnedEventHandler(loans, new FakeReservationRepository());
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(ReturnEvent(), CancellationToken.None);
 
         Assert.Equal(0, loans.UpdateCallCount);
     }
@@ -94,7 +97,7 @@ public class LoanReturnTests
     [Fact]
     public async Task A_return_still_notifies_the_next_reservation_in_line_after_ending_the_loan()
     {
-        var loan = MakeLoan(Now.AddDays(5));
+        var loan = MakeLoan(DateTime.UtcNow.AddDays(5));
         var reservation = Reservation.Create(
             new ReservationId(1),
             ItemId,
@@ -108,7 +111,7 @@ public class LoanReturnTests
         var reservations = new FakeReservationRepository(reservation);
         var handler = new ToolReturnedEventHandler(new FakeLoanRepository(loan), reservations);
 
-        await handler.HandleAsync(ReturnEvent(Now), CancellationToken.None);
+        await handler.HandleAsync(ReturnEvent(), CancellationToken.None);
 
         Assert.Equal(LoanStatus.Returned, loan.Status);
         Assert.Same(reservation, Assert.Single(reservations.Updated));
@@ -142,10 +145,10 @@ public class LoanReturnTests
     [Fact]
     public async Task A_member_can_loan_the_item_again_after_returning_it()
     {
-        var loan = MakeLoan(Now.AddDays(5));
+        var loan = MakeLoan(DateTime.UtcNow.AddDays(5));
         var loans = new FakeLoanRepository(loan);
         var returned = new ToolReturnedEventHandler(loans, new FakeReservationRepository());
-        await returned.HandleAsync(ReturnEvent(DateTime.UtcNow), CancellationToken.None);
+        await returned.HandleAsync(ReturnEvent(), CancellationToken.None);
 
         var orchestrator = new DomainEventOrchestrator(
             new NoopUnitOfWork(),
@@ -241,8 +244,8 @@ public class LoanReturnTests
     private static DomainEventOrchestrator NewOrchestrator() =>
         new(new NoopUnitOfWork(), new NoopDispatcher(), new DomainEventCollector(), NullLogger<DomainEventOrchestrator>.Instance);
 
-    private static ToolReturnedEvent ReturnEvent(DateTime occurredOn) =>
-        new ToolReturnedEvent(ItemId, HolderId, Condition.Good) with { OccurredOn = occurredOn };
+    private static ToolReturnedEvent ReturnEvent() =>
+        new(ItemId, HolderId, Condition.Good);
 
     private static Loan MakeLoan(
         DateTime dueDate,

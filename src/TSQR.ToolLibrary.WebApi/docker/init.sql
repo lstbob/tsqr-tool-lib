@@ -66,8 +66,11 @@ CREATE TABLE IF NOT EXISTS InventoryItems (
     TotalUsageTimeTicks BIGINT NOT NULL DEFAULT 0,
     IsUnderRepair BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT CK_InventoryItems_Status CHECK (Status BETWEEN 0 AND 5),
-    CONSTRAINT CK_InventoryItems_Condition CHECK (Condition BETWEEN 0 AND 5)
+    CONSTRAINT CK_InventoryItems_Condition CHECK (Condition BETWEEN 0 AND 6)
 );
+
+ALTER TABLE Loans DROP CONSTRAINT IF EXISTS CK_Loans_Status;
+ALTER TABLE Loans ADD CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6);
 
 CREATE TABLE IF NOT EXISTS Reservations (
     Id SERIAL PRIMARY KEY,
@@ -78,8 +81,11 @@ CREATE TABLE IF NOT EXISTS Reservations (
     Status INTEGER NOT NULL,
     IsConfirmed BOOLEAN NOT NULL DEFAULT FALSE,
     QueuePosition INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT CK_Reservations_Status CHECK (Status BETWEEN 0 AND 5)
+    CONSTRAINT CK_Reservations_Status CHECK (Status BETWEEN 0 AND 6)
 );
+
+ALTER TABLE Loans DROP CONSTRAINT IF EXISTS CK_Loans_Status;
+ALTER TABLE Loans ADD CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6);
 
 CREATE TABLE IF NOT EXISTS MaintenanceRecords (
     Id SERIAL PRIMARY KEY,
@@ -93,8 +99,11 @@ CREATE TABLE IF NOT EXISTS MaintenanceRecords (
     ResultingCondition INTEGER,
     CONSTRAINT CK_MaintenanceRecords_Status CHECK (Status BETWEEN 0 AND 4),
     CONSTRAINT CK_MaintenanceRecords_ResultingCondition
-        CHECK (ResultingCondition IS NULL OR ResultingCondition BETWEEN 0 AND 5)
+        CHECK (ResultingCondition IS NULL OR ResultingCondition BETWEEN 0 AND 6)
 );
+
+ALTER TABLE Loans DROP CONSTRAINT IF EXISTS CK_Loans_Status;
+ALTER TABLE Loans ADD CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6);
 
 CREATE TABLE IF NOT EXISTS Policies (
     Id SERIAL PRIMARY KEY,
@@ -127,8 +136,11 @@ CREATE TABLE IF NOT EXISTS Loans (
     -- domain action.
     LateFeePerDay NUMERIC(10,2) NOT NULL DEFAULT 1.00,
     RenewalCount INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 5)
+    CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6)
 );
+
+ALTER TABLE Loans DROP CONSTRAINT IF EXISTS CK_Loans_Status;
+ALTER TABLE Loans ADD CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6);
 
 CREATE TABLE IF NOT EXISTS OutboxMessages (
     EventId UUID PRIMARY KEY,
