@@ -61,7 +61,7 @@ public class InventoryItem : Entity<InventoryItemId>, IAggregateRoot
     {
         if (toolId is null)
             return new ValidationError(nameof(toolId), "Tool ID is required.");
-        
+
         if (originalOwnerId is null)
             return new ValidationError(nameof(originalOwnerId), "Original owner ID is required.");
 
