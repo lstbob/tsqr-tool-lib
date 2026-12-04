@@ -1,5 +1,7 @@
 using ReservationAgg = TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate.Reservation;
 
+using TSQR.ToolLibrary.Domain.Services;
+
 namespace TSQR.ToolLibrary.Application.Reservation.Commands;
 
 public record ConfirmPickupCommand(
@@ -8,7 +10,7 @@ public record ConfirmPickupCommand(
     bool CanManageAny = false);
 
 public class ConfirmPickupCommandHandler(
-    IRepository<ReservationAgg, ReservationId> reservationRepository,
+    IReservationRepository reservationRepository,
     DomainEventOrchestrator orchestrator)
     : IInteractor<ConfirmPickupCommand, Result>
 {
@@ -25,6 +27,11 @@ public class ConfirmPickupCommandHandler(
             "reservation");
         if (accessResult.IsFailure)
             return accessResult.Error;
+
+        var reservations = await reservationRepository.GetByItemIdAsync(reservation.ItemId, cancellationToken);
+        var queueResult = new ReservationQueueService().EnsureNextInLine(reservation, reservations);
+        if (queueResult.IsFailure)
+            return queueResult.Error;
 
         var confirmResult = reservation.ConfirmPickup();
         if (confirmResult.IsFailure)
