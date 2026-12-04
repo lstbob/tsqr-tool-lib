@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS Loans (
     -- domain action.
     LateFeePerDay NUMERIC(10,2) NOT NULL DEFAULT 1.00,
     RenewalCount INTEGER NOT NULL DEFAULT 0,
-    CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 5)
+    CONSTRAINT CK_Loans_Status CHECK (Status BETWEEN 0 AND 6)
 );
 
 CREATE TABLE IF NOT EXISTS OutboxMessages (

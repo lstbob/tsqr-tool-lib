@@ -33,6 +33,11 @@ public enum LoanStatus
     /// <summary>
     /// The borrowed item was lost during the loan.
     /// </summary>
-    Lost
+    Lost,
+
+    /// <summary>
+    /// The item was not returned by the member.
+    /// </summary>
+    NotReturned
 }
 
