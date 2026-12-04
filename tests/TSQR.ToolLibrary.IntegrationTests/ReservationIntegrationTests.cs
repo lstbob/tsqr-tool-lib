@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using TSQR.Common.Authorization;
 using TSQR.ToolLibrary.IntegrationTests.Support;
 
 namespace TSQR.ToolLibrary.IntegrationTests;
@@ -24,6 +25,34 @@ public sealed class ReservationIntegrationTests(ToolLibraryApiFixture fixture) :
             "SELECT QueuePosition FROM Reservations WHERE ItemId = @itemId AND MemberId = 1",
             ("itemId", itemId));
         Assert.Equal(1, queuePosition);
+    }
+
+    [Fact]
+    public async Task Loan_completes_the_reservation_of_the_borrower_and_moves_the_queue_up()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        using var client = ClientWith("tools.operate", Permissions.ReservationsSelfService, Permissions.ReservationsComplete);
+
+        var first = await client.PostAsJsonAsync(
+            "/api/reservations/create",
+            new { ItemId = itemId, MemberId = 1, ReservationDate = DateTime.UtcNow.AddDays(1) });
+        var second = await client.PostAsJsonAsync(
+            "/api/reservations/create",
+            new { ItemId = itemId, MemberId = 2, ReservationDate = DateTime.UtcNow.AddDays(1) });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var loan = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+
+        Assert.Equal(HttpStatusCode.OK, loan.StatusCode);
+        var firstStatus = await Database.ScalarAsync<int>(
+            "SELECT Status FROM Reservations WHERE ItemId = @itemId AND MemberId = 1",
+            ("itemId", itemId));
+        var secondPosition = await Database.ScalarAsync<int>(
+            "SELECT QueuePosition FROM Reservations WHERE ItemId = @itemId AND MemberId = 2",
+            ("itemId", itemId));
+        Assert.Equal(5, firstStatus);
+        Assert.Equal(1, secondPosition);
     }
 
     [Fact]
