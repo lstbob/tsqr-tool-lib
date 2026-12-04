@@ -31,12 +31,17 @@ public sealed class ReservationIntegrationTests(ToolLibraryApiFixture fixture) :
     public async Task Loan_completes_the_reservation_of_the_borrower_and_moves_the_queue_up()
     {
         var (_, itemId, _) = await CreateAvailableItemAsync();
-        using var client = ClientWith("tools.operate", Permissions.ReservationsSelfService, Permissions.ReservationsComplete);
+        var subject1 = Guid.NewGuid();
+        var subject2 = Guid.NewGuid();
+        await LinkMemberAsync(subject1, 1);
+        await LinkMemberAsync(subject2, 2);
+        using var client = ClientFor(subject1, "tools.operate", Permissions.ReservationsSelfService, Permissions.ReservationsComplete);
+        using var client2 = ClientFor(subject2, Permissions.ReservationsSelfService);
 
         var first = await client.PostAsJsonAsync(
             "/api/reservations/create",
             new { ItemId = itemId, MemberId = 1, ReservationDate = DateTime.UtcNow.AddDays(1) });
-        var second = await client.PostAsJsonAsync(
+        var second = await client2.PostAsJsonAsync(
             "/api/reservations/create",
             new { ItemId = itemId, MemberId = 2, ReservationDate = DateTime.UtcNow.AddDays(1) });
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
