@@ -15,7 +15,7 @@ public class MarkLoanAsNotReturnedCommandHandler(
         if (loan is null)
             return new NotFoundError(nameof(command.LoanId), "Loan not found.");
 
-        var endResult = loan.EndLoan(DateTime.UtcNow);
+        var endResult = loan.MarkNotReturned(DateTime.UtcNow);
         if (endResult.IsFailure)
             return endResult.Error;
 

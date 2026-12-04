@@ -205,6 +205,7 @@ public class Loan : Entity<LoanId>, IAggregateRoot
         if (expectedEndDate > DueDate)
         {
             Status = LoanStatus.Overdue;
+            ReturnedDate = expectedEndDate;
             TimeSpan overdueTime = expectedEndDate - DueDate;
             FineAccrued = CalculateFine(expectedEndDate);
             AddDomainEvent(new LoanOverdueDomainEvent(Id, ItemId, overdueTime));
@@ -212,8 +213,23 @@ public class Loan : Entity<LoanId>, IAggregateRoot
         else
         {
             Status = LoanStatus.Returned;
-            ReturnedDate = DateTime.UtcNow;
+            ReturnedDate = expectedEndDate;
         }
+
+        return Result.Success();
+    }
+
+    public Result MarkNotReturned(DateTime markedAt)
+    {
+        if (Status != LoanStatus.Active)
+            return new DomainError(nameof(Status), "Only active loans can be marked as not returned.");
+
+        var markedAtResult = markedAt.Validate(nameof(markedAt));
+        if (markedAtResult.IsFailure)
+            return markedAtResult.Error;
+
+        Status = LoanStatus.NotReturned;
+        FineAccrued = CalculateFine(markedAt);
 
         return Result.Success();
     }

@@ -1,11 +1,22 @@
 namespace TSQR.ToolLibrary.Application.Events;
 
 public class ToolReturnedEventHandler(
+    ILoanRepository loanRepository,
     IReservationRepository reservationRepository)
     : IDomainEventHandler<ToolReturnedEvent>
 {
     public async ValueTask HandleAsync(ToolReturnedEvent domainEvent, CancellationToken cancellationToken)
     {
+        var loan = await loanRepository.GetActiveLoanByItemAsync(domainEvent.ItemId, cancellationToken);
+        if (loan is not null)
+        {
+            var endResult = loan.EndLoan(domainEvent.OccurredOn);
+            if (endResult.IsFailure)
+                throw new InvalidOperationException($"Failed to end loan {loan.Id}: {endResult.Error}");
+
+            loanRepository.Update(loan);
+        }
+
         var allReservations = await reservationRepository.GetByItemIdAsync(domainEvent.ItemId, cancellationToken);
         var queueService = new ReservationQueueService();
         var nextInLine = queueService.GetNextInLine(allReservations);
