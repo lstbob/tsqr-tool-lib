@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TSQR.Common.Authorization;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.WebApi.Controllers.Dtos;
+using TSQR.ToolLibrary.WebApi.Security;
 
 namespace TSQR.ToolLibrary.WebApi.Controllers;
 
@@ -11,17 +12,24 @@ namespace TSQR.ToolLibrary.WebApi.Controllers;
 [Route("api/loans")]
 public sealed class LoansCommandController(
     IInteractor<MarkLoanAsNotReturnedCommand, Result> markNotReturned,
-    IInteractor<RenewLoanCommand, Result> renewLoan
+    IInteractor<RenewLoanCommand, Result> renewLoan,
+    ICurrentUser currentUser,
+    ICurrentMemberResolver currentMember
 ) : ControllerBase
 {
     [HttpPost("{id:int}/renew")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Renew(int id, CancellationToken ct)
     {
         var result = await renewLoan.ExecuteAsync(
-            new RenewLoanCommand(new LoanId(id)), ct);
+            new RenewLoanCommand(
+                new LoanId(id),
+                await currentMember.GetMemberIdAsync(ct),
+                currentUser.HasPermission(Permissions.LoansManage)),
+            ct);
         if (result.IsSuccess)
             return Ok();
 
@@ -52,6 +60,9 @@ public sealed class LoansCommandController(
         return error switch
         {
             NotFoundError err => NotFound(new ErrorResponse(err.Code, err.Message)),
+            ForbiddenError err => StatusCode(
+                StatusCodes.Status403Forbidden,
+                new ErrorResponse(err.Code, err.Message)),
             _ => BadRequest(new ErrorResponse(error.Code, error.Message)),
         };
     }
