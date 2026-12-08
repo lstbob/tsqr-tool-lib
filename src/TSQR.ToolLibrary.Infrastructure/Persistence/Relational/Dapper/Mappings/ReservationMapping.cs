@@ -52,7 +52,7 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
           SET ItemId = @ItemId, MemberId = @MemberId,
               ReservationDate = @ReservationDate, ExpiryDate = @ExpiryDate,
               Status = @Status, IsConfirmed = @IsConfirmed,
-              QueuePosition = @QueuePosition, CommunityId = @CommunityId
+              QueuePosition = @QueuePosition
           WHERE Id = @Id AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
@@ -63,7 +63,7 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
     {
         var row = await db.QuerySingleOrDefaultAsync<ReservationRow>(
             @"SELECT Id, ItemId, MemberId, ReservationDate, ExpiryDate,
-                     Status, IsConfirmed, QueuePosition,
+                     Status, IsConfirmed, QueuePosition, CommunityId,
                      xmin::text::bigint AS RowVersion
               FROM Reservations WHERE Id = @Id", new { Id = id.Value });
 
@@ -78,7 +78,8 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
             row.ExpiryDate,
             row.Status,
             row.IsConfirmed,
-            row.QueuePosition);
+            row.QueuePosition,
+            row.CommunityId);
 
         reservation.SetRowVersion(row.RowVersion);
         return reservation;
