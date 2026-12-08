@@ -1,4 +1,3 @@
-@e2e
 Feature: Storing the member access request
   A member's access request is kept with the member, so an admin can approve it later.
 
