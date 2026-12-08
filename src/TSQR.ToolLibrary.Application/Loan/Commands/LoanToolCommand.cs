@@ -3,6 +3,8 @@ using LoanAgg = TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate.Loan;
 using ToolAgg = TSQR.ToolLibrary.Domain.Aggregates.ToolAggregate.Tool;
 using PolicyAgg = TSQR.ToolLibrary.Domain.Aggregates.PolicyAggregate.Policy;
 
+using TSQR.ToolLibrary.Domain.Services;
+
 namespace TSQR.ToolLibrary.Application.Loan.Commands;
 
 public record LoanToolCommand(
@@ -61,9 +63,19 @@ public class LoanToolCommandHandler(
             return new NotFoundError(nameof(command.ItemId), "Inventory item not found.");
 
         var reservations = await reservationRepository.GetByItemIdAsync(command.ItemId, cancellationToken);
-        var activeReservation = reservations.FirstOrDefault(r => r.Status is ReservationStatus.Confirmed or ReservationStatus.Active);
-        if (activeReservation is not null && activeReservation.MemberId != command.MemberId)
+        var queueService = new ReservationQueueService();
+        var openQueue = queueService.GetOpenQueue(reservations);
+        var heldReservation = openQueue.FirstOrDefault(r => r.Status is ReservationStatus.Confirmed or ReservationStatus.Active);
+        if (heldReservation is not null && heldReservation.MemberId != command.MemberId)
             return new DomainError(nameof(command.ItemId), "Tool is reserved by another member.");
+
+        var ownReservation = openQueue.FirstOrDefault(r => r.MemberId == command.MemberId);
+        if (ownReservation is not null)
+        {
+            var queueResult = queueService.EnsureNextInLine(ownReservation, reservations);
+            if (queueResult.IsFailure)
+                return queueResult.Error;
+        }
 
         var itemLoanabilityResult = EnsureItemCanBeLoaned(item);
         if (itemLoanabilityResult.IsFailure)

@@ -32,6 +32,8 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
     public int QueuePosition { get; private set; }
     public int CommunityId { get; private set; }
 
+    public bool IsOpen => Status is ReservationStatus.Pending or ReservationStatus.Confirmed or ReservationStatus.Active;
+
     public static Result<Reservation> Create(
         InventoryItemId itemId,
         MemberId memberId,
@@ -169,6 +171,17 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             return new DomainError(nameof(Status), "Only active reservations can be completed.");
 
         Status = ReservationStatus.Completed;
+        AddDomainEvent(new ReservationCompletedEvent(Id, ItemId, MemberId));
+        return Result.Success();
+    }
+
+    public Result CompleteOnLoan()
+    {
+        if (!IsOpen)
+            return new DomainError(nameof(Status), "Only open reservations can be completed by a loan.");
+
+        Status = ReservationStatus.Completed;
+        AddDomainEvent(new ReservationCompletedEvent(Id, ItemId, MemberId));
         return Result.Success();
     }
 

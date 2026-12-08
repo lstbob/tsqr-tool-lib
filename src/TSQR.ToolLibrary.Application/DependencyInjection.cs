@@ -77,6 +77,8 @@ public static class DependencyInjection
         services.AddScoped<IPostCommitDomainEventHandler<ReturnReminderEvent>, ReturnReminderHandler>();
         services.AddScoped<IDomainEventHandler<ToolRegisteredEvent>, DomainEventAuditHandler<ToolRegisteredEvent>>();
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, DomainEventAuditHandler<ItemLoanedDomainEvent>>();
+        services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, ItemLoanedDomainEventHandler>();
+        services.AddScoped<IDomainEventHandler<ReservationCompletedEvent>, ReservationCompletedEventHandler>();
         services.AddScoped<IDomainEventHandler<LoanOverdueDomainEvent>, DomainEventAuditHandler<LoanOverdueDomainEvent>>();
         services.AddScoped<IDomainEventHandler<ReservationConfirmedEvent>, DomainEventAuditHandler<ReservationConfirmedEvent>>();
         services.AddScoped<IDomainEventHandler<ToolRepairedEvent>, DomainEventAuditHandler<ToolRepairedEvent>>();
