@@ -8,6 +8,8 @@ public sealed class ToolLibraryState
 
     public int ReservationId { get; set; }
 
+    public Dictionary<int, int> ReservationIdsByMember { get; } = [];
+
     public string Model { get; set; } = string.Empty;
 
     public string SerialNumber { get; set; } = string.Empty;
