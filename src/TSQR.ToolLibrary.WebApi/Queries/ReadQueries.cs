@@ -64,7 +64,7 @@ public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow)
     public async Task<MemberDetail?> ExecuteAsync(GetMemberByIdQuery q, CancellationToken ct = default)
     {
         var r = await uow.Connection.QuerySingleOrDefaultAsync<MemberRow>(
-            "SELECT Id, FirstName, MiddleName, LastName, (LastName || ', ' || FirstName) AS FullName, Age, Address, Email, PhoneNumber, Status, IsVerified, VerifiedByAdminId, VerificationDate, MembershipType, StartDate, EndDate FROM Members WHERE Id = @Id",
+            "SELECT Id, FirstName, MiddleName, LastName, (LastName || ', ' || FirstName) AS FullName, Age, Address, Email, PhoneNumber, Status, IsVerified, VerifiedByAdminId, VerificationDate, MembershipType, StartDate, EndDate, AccessRequestStatus FROM Members WHERE Id = @Id",
             new { q.Id });
         if (r is null)
             return null;
@@ -73,12 +73,13 @@ public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow)
             r.Status, ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MemberStatus)r.Status).ToString(),
             r.IsVerified, r.VerifiedByAdminId, r.VerificationDate, r.MembershipType,
             r.MembershipType is int mt ? ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MembershipType)mt).ToString() : null,
-            r.StartDate, r.EndDate);
+            r.StartDate, r.EndDate, r.AccessRequestStatus);
     }
 
     public sealed record MemberRow(int Id, string FirstName, string MiddleName, string LastName, string FullName,
         int Age, string Address, string Email, string PhoneNumber, int Status, bool IsVerified,
-        int? VerifiedByAdminId, DateTime? VerificationDate, int? MembershipType, DateTime? StartDate, DateTime? EndDate);
+        int? VerifiedByAdminId, DateTime? VerificationDate, int? MembershipType, DateTime? StartDate, DateTime? EndDate,
+        int AccessRequestStatus);
 }
 
 // ============================================================

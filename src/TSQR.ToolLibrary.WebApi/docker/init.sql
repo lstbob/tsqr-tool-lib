@@ -47,9 +47,15 @@ CREATE TABLE IF NOT EXISTS Members (
     MembershipType INTEGER,
     StartDate TIMESTAMP,
     EndDate TIMESTAMP,
+    AccessRequestStatus INTEGER NOT NULL DEFAULT 0,
+    IdentificationType INTEGER,
+    IdentificationReference VARCHAR(200),
     CONSTRAINT CK_Members_Status CHECK (Status BETWEEN 0 AND 3),
     CONSTRAINT CK_Members_MembershipType
-        CHECK (MembershipType IS NULL OR MembershipType BETWEEN 0 AND 4)
+        CHECK (MembershipType IS NULL OR MembershipType BETWEEN 0 AND 4),
+    CONSTRAINT CK_Members_AccessRequestStatus CHECK (AccessRequestStatus BETWEEN 0 AND 3),
+    CONSTRAINT CK_Members_IdentificationType
+        CHECK (IdentificationType IS NULL OR IdentificationType BETWEEN 0 AND 2)
 );
 
 CREATE TABLE IF NOT EXISTS InventoryItems (
