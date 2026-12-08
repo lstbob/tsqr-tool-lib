@@ -14,6 +14,7 @@ public sealed class ActorFromTokenSteps(
     ToolLibrarySteps toolSteps)
 {
     private const string LoansManage = "loans.manage";
+    private const string PendingAccessRequest = "1";
 
     private int loanId;
     private string? dueDateBefore;
@@ -177,20 +178,12 @@ public sealed class ActorFromTokenSteps(
     }
 
     [Then("member {int} has a pending access request")]
-    public async Task ThenMemberHasAPendingAccessRequest(int memberId)
-    {
-        await SignInAsync(memberId);
-        await api.SendAsync(HttpMethod.Post, "/api/members/request-access", AccessBody());
-        Assert.Equal(400, api.StatusCode);
-    }
+    public async Task ThenMemberHasAPendingAccessRequest(int memberId) =>
+        Assert.Equal(PendingAccessRequest, await ReadAccessRequestStatusAsync(memberId));
 
     [Then("member {int} has no pending access request")]
-    public async Task ThenMemberHasNoPendingAccessRequest(int memberId)
-    {
-        await SignInAsync(memberId);
-        await api.SendAsync(HttpMethod.Post, "/api/members/request-access", AccessBody());
-        Assert.Equal(200, api.StatusCode);
-    }
+    public async Task ThenMemberHasNoPendingAccessRequest(int memberId) =>
+        Assert.NotEqual(PendingAccessRequest, await ReadAccessRequestStatusAsync(memberId));
 
     [Then("no data is changed")]
     public async Task ThenNoDataIsChanged()
@@ -240,6 +233,15 @@ public sealed class ActorFromTokenSteps(
         Assert.True(JsonValues.TryResolve(api.ParseBody(), "items.0.dueDate", out var due),
             "The loans list does not expose a dueDate for the loaned item.");
         return JsonValues.AsText(due);
+    }
+
+    private async Task<string?> ReadAccessRequestStatusAsync(int memberId)
+    {
+        await AsAdminAsync(() => api.SendAsync(HttpMethod.Get, $"/api/members/{memberId}", null));
+        Assert.Equal(200, api.StatusCode);
+        Assert.True(JsonValues.TryResolve(api.ParseBody(), "accessRequestStatus", out var status),
+            "The member detail does not expose accessRequestStatus.");
+        return JsonValues.AsText(status);
     }
 
     private async Task<JsonElement> ReadItemAsync()
