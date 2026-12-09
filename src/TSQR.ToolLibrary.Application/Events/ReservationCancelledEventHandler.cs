@@ -37,8 +37,7 @@ public class ReservationCancelledEventHandler(
 
         // 1. Tighten the queue behind the cancelled slot. Each shifted
         //    reservation is persisted so the new QueuePosition is durable.
-        queueService.ShiftQueueAfterCancellation(allReservations, cancelledReservation);
-        foreach (var reservation in allReservations.Where(r => !r.Id.Equals(cancelledReservation.Id)))
+        foreach (var reservation in queueService.ShiftQueueBehind(allReservations, cancelledReservation))
             reservationRepository.Update(reservation);
 
         // 2. Promote and notify the next-in-line member. NotifyNextInLine raises

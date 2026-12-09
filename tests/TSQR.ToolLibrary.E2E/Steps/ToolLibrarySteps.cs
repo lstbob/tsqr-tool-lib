@@ -55,8 +55,23 @@ public sealed class ToolLibrarySteps(ToolLibraryApi api, ToolLibraryState tool)
         if (api.StatusCode == 200)
         {
             tool.ReservationId = JsonValues.ReadId(api.ParseBody());
+            tool.ReservationIdsByMember[memberId] = tool.ReservationId;
         }
     }
+
+    [When("I confirm pickup of the reservation of member {int}")]
+    public Task WhenIConfirmPickupOfTheReservationOfMember(int memberId) =>
+        api.SendAsync(HttpMethod.Post, "/api/reservations/confirm-pickup",
+            JsonSerializer.Serialize(new { reservationId = tool.ReservationIdsByMember[memberId] }));
+
+    [When("I cancel the reservation of member {int}")]
+    public Task WhenICancelTheReservationOfMember(int memberId) =>
+        api.SendAsync(HttpMethod.Post, "/api/reservations/cancel",
+            JsonSerializer.Serialize(new { reservationId = tool.ReservationIdsByMember[memberId] }));
+
+    [When("I read the reservation of member {int}")]
+    public Task WhenIReadTheReservationOfMember(int memberId) =>
+        api.SendAsync(HttpMethod.Get, $"/api/reservations/{tool.ReservationIdsByMember[memberId]}", null);
 
     [When("I read the reservation I created")]
     public Task WhenIReadTheReservationICreated() =>
