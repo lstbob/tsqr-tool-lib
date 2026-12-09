@@ -36,7 +36,8 @@ public record MemberDetail(
     int? MembershipType,
     string? MembershipTypeName,
     DateTime? StartDate,
-    DateTime? EndDate);
+    DateTime? EndDate,
+    int AccessRequestStatus);
 
 // --- Reservations ---
 public record ReservationListItem(
