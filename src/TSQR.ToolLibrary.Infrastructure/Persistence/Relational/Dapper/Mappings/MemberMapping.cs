@@ -20,6 +20,9 @@ internal sealed record MemberRow
     public DateTime? StartDate { get; init; }
     public DateTime? EndDate { get; init; }
     public int CommunityId { get; init; }
+    public AccessRequestStatus AccessRequestStatus { get; init; }
+    public IdentificationType? IdentificationType { get; init; }
+    public string? IdentificationReference { get; init; }
     public long RowVersion { get; init; }
 }
 
@@ -38,7 +41,10 @@ internal sealed record MemberInsertDto(
     MembershipType? MembershipType,
     DateTime? StartDate,
     DateTime? EndDate,
-    int CommunityId);
+    int CommunityId,
+    AccessRequestStatus AccessRequestStatus,
+    IdentificationType? IdentificationType,
+    string? IdentificationReference);
 
 internal sealed record MemberUpdateDto(
     int Id,
@@ -57,6 +63,9 @@ internal sealed record MemberUpdateDto(
     DateTime? StartDate,
     DateTime? EndDate,
     int CommunityId,
+    AccessRequestStatus AccessRequestStatus,
+    IdentificationType? IdentificationType,
+    string? IdentificationReference,
     long RowVersion);
 
 public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
@@ -66,10 +75,12 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
     public string InsertSql =>
         @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber,
                 Status, IsVerified, VerifiedByAdminId, VerificationDate,
-                MembershipType, StartDate, EndDate, CommunityId)
+                MembershipType, StartDate, EndDate, CommunityId,
+                AccessRequestStatus, IdentificationType, IdentificationReference)
           VALUES (@FirstName, @MiddleName, @LastName, @Age, @Address, @Email, @PhoneNumber,
                 @Status, @IsVerified, @VerifiedByAdminId, @VerificationDate,
-                @MembershipType, @StartDate, @EndDate, @CommunityId)
+                @MembershipType, @StartDate, @EndDate, @CommunityId,
+                @AccessRequestStatus, @IdentificationType, @IdentificationReference)
 ";
 
     public string UpdateSql =>
@@ -79,7 +90,9 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
               Status = @Status, IsVerified = @IsVerified,
               VerifiedByAdminId = @VerifiedByAdminId, VerificationDate = @VerificationDate,
               MembershipType = @MembershipType, StartDate = @StartDate, EndDate = @EndDate,
-              CommunityId = @CommunityId
+              CommunityId = @CommunityId, AccessRequestStatus = @AccessRequestStatus,
+              IdentificationType = @IdentificationType,
+              IdentificationReference = @IdentificationReference
           WHERE Id = @Id AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
@@ -92,6 +105,7 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
             @"SELECT Id, FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber,
                      Status, IsVerified, VerifiedByAdminId, VerificationDate,
                      MembershipType, StartDate, EndDate, CommunityId,
+                     AccessRequestStatus, IdentificationType, IdentificationReference,
                      xmin::text::bigint AS RowVersion
               FROM Members WHERE Id = @Id", new { Id = id.Value });
 
@@ -101,6 +115,11 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
         MembershipRecord? record = row.MembershipType.HasValue
             ? MembershipRecord.Create(row.StartDate!.Value, row.MembershipType.Value)
             : null;
+
+        Identification? identification = row.IdentificationType.HasValue && row.IdentificationReference is not null
+            && Identification.Create(row.IdentificationType.Value, row.IdentificationReference) is { IsSuccess: true } created
+                ? created.Value
+                : null;
 
         var member = Member.Create(
             row.Id,
@@ -116,6 +135,8 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
             row.VerifiedByAdminId,
             row.VerificationDate,
             record,
+            identification,
+            row.AccessRequestStatus,
             communityId: row.CommunityId);
 
         member.SetRowVersion(row.RowVersion);
@@ -142,7 +163,10 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
         entity.Record?.MembershipType,
         entity.Record?.StartDate,
         entity.Record?.EndDate,
-        entity.CommunityId);
+        entity.CommunityId,
+        entity.AccessRequestStatus,
+        entity.Identification?.Type,
+        entity.Identification?.Reference);
 
     public object ToUpdateParameters(Member entity) => new MemberUpdateDto(
         entity.Id.Value,
@@ -161,6 +185,9 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
         entity.Record?.StartDate,
         entity.Record?.EndDate,
         entity.CommunityId,
+        entity.AccessRequestStatus,
+        entity.Identification?.Type,
+        entity.Identification?.Reference,
         entity.RowVersion);
 
     public object ToDeleteParameters(Member entity) =>
