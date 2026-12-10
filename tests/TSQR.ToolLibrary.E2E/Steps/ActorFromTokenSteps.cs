@@ -80,11 +80,11 @@ public sealed class ActorFromTokenSteps(
         api.SendAsync(HttpMethod.Post, "/api/members/approve-access", JsonSerializer.Serialize(new { memberId, adminId }));
 
     [When("I register a tool and the body names owner {int}")]
-    public Task WhenIRegisterAToolNamingOwner(int ownerId)
+    public async Task WhenIRegisterAToolNamingOwner(int ownerId)
     {
         var serial = $"E2E-{Guid.NewGuid():N}";
         tool.SerialNumber = serial;
-        return api.SendAsync(
+        await api.SendAsync(
             HttpMethod.Post,
             "/api/tools/register",
             JsonSerializer.Serialize(new
@@ -98,6 +98,10 @@ public sealed class ActorFromTokenSteps(
                 serialNumber = serial,
                 initialCondition = 1,
             }));
+        if (api.StatusCode == 200)
+        {
+            tool.ToolId = JsonValues.ReadId(api.ParseBody());
+        }
     }
 
     [When("I request member access without a token")]
@@ -168,7 +172,7 @@ public sealed class ActorFromTokenSteps(
     public async Task ThenTheNewInventoryItemIsOwnedBy(int memberId)
     {
         var serial = tool.SerialNumber;
-        await AsAdminAsync(() => api.SendAsync(HttpMethod.Get, $"/api/inventory?search={serial}", null));
+        await AsAdminAsync(() => api.SendAsync(HttpMethod.Get, $"/api/inventory?toolId={tool.ToolId}", null));
         Assert.Equal(200, api.StatusCode);
         Assert.True(JsonValues.TryResolve(api.ParseBody(), "items", out var items));
         var owned = items.EnumerateArray().Any(item =>

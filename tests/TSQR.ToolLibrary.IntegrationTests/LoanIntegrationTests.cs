@@ -93,4 +93,25 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         Assert.Equal(expectedTotal, page.GetProperty("totalCount").GetInt64());
         Assert.Contains(itemId, ItemIds(forTool));
     }
+
+    [Fact]
+    public async Task List_loans_exposes_the_loan_id_and_due_date()
+    {
+        var (toolId, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 1);
+        using var operate = ClientFor(subject, "tools.operate");
+        (await operate.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 })).EnsureSuccessStatusCode();
+        var loanId = await Database.ScalarAsync<int>(
+            "SELECT Id FROM Loans WHERE ItemId = @itemId AND Status = 1",
+            ("itemId", itemId));
+
+        using var client = ClientWith();
+        var page = await ReadJsonAsync(await client.GetAsync($"/api/loans?toolId={toolId}"));
+
+        var first = page.GetProperty("items")[0];
+        Assert.Equal(loanId, first.GetProperty("loanId").GetInt32());
+        Assert.Equal(itemId, first.GetProperty("id").GetInt32());
+        Assert.NotEqual(System.Text.Json.JsonValueKind.Null, first.GetProperty("dueDate").ValueKind);
+    }
 }
