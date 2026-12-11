@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using TSQR.Common.Authorization;
 using TSQR.ToolLibrary.Application.Member.Commands;
 using TSQR.ToolLibrary.WebApi.Controllers.Dtos;
+using TSQR.ToolLibrary.WebApi.Security;
 
 namespace TSQR.ToolLibrary.WebApi.Controllers;
 
@@ -18,7 +19,8 @@ public sealed class MembersCommandController(
     IInteractor<SuspendMemberCommand, Result> suspend,
     IInteractor<BanMemberCommand, Result> ban,
     IInteractor<ReinstateMemberCommand, Result> reinstate,
-    IInteractor<LinkMemberAccountCommand, Result> linkAccount
+    IInteractor<LinkMemberAccountCommand, Result> linkAccount,
+    ICurrentMemberResolver currentMember
 ) : ControllerBase
 {
     [HttpPost("register")]
@@ -58,7 +60,6 @@ public sealed class MembersCommandController(
     }
 
     [HttpPost("request-access")]
-    [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -67,8 +68,12 @@ public sealed class MembersCommandController(
         CancellationToken ct
     )
     {
+        var member = await currentMember.GetMemberIdAsync(ct);
+        if (member is null)
+            return ForbiddenUnlinked();
+
         var command = new RequestMemberAccessCommand(
-            new MemberId(request.MemberId),
+            member,
             (IdentificationType)request.IdentificationType,
             request.IdentificationReference
         );
@@ -90,10 +95,11 @@ public sealed class MembersCommandController(
         CancellationToken ct
     )
     {
-        var command = new ApproveMemberAccessCommand(
-            new MemberId(request.MemberId),
-            new MemberId(request.AdminId)
-        );
+        var admin = await currentMember.GetMemberIdAsync(ct);
+        if (admin is null)
+            return ForbiddenUnlinked();
+
+        var command = new ApproveMemberAccessCommand(new MemberId(request.MemberId), admin);
 
         var result = await approveAccess.ExecuteAsync(command, ct);
         if (result.IsSuccess)
@@ -128,10 +134,11 @@ public sealed class MembersCommandController(
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Verify(VerifyMemberRequest request, CancellationToken ct)
     {
-        var command = new VerifyMemberCommand(
-            new MemberId(request.MemberId),
-            new MemberId(request.AdminId)
-        );
+        var admin = await currentMember.GetMemberIdAsync(ct);
+        if (admin is null)
+            return ForbiddenUnlinked();
+
+        var command = new VerifyMemberCommand(new MemberId(request.MemberId), admin);
 
         var result = await verifyMember.ExecuteAsync(command, ct);
         if (result.IsSuccess)
@@ -208,6 +215,11 @@ public sealed class MembersCommandController(
 
         return ToErrorResult(result.Error);
     }
+
+    private ActionResult ForbiddenUnlinked() =>
+        StatusCode(
+            StatusCodes.Status403Forbidden,
+            new ErrorResponse("Forbidden", "The signed-in account is not linked to a member."));
 
     private ActionResult ToErrorResult(Error error)
     {

@@ -258,3 +258,30 @@ public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow)
         int Status, int Condition, int? CurrentHolderId, string? CurrentHolderName,
         DateTime? LastBorrowedDate, int LoanCount, bool IsUnderRepair);
 }
+
+public record GetActiveLoansByItemQuery(IReadOnlyCollection<int> ItemIds);
+
+public sealed class GetActiveLoansByItemHandler(ISqlUnitOfWork uow)
+    : IInteractor<GetActiveLoansByItemQuery, IReadOnlyDictionary<int, GetActiveLoansByItemHandler.Row>>
+{
+    private const int ActiveLoanStatus = 1;
+
+    public async Task<IReadOnlyDictionary<int, Row>> ExecuteAsync(
+        GetActiveLoansByItemQuery q, CancellationToken ct = default)
+    {
+        if (q.ItemIds.Count == 0)
+            return new Dictionary<int, Row>();
+
+        const string sql = """
+            SELECT Id AS LoanId, ItemId, DueDate
+            FROM Loans
+            WHERE ItemId = ANY(@ItemIds) AND Status = @Status
+            ORDER BY Id
+            """;
+        var rows = await uow.Connection.QueryAsync<Row>(
+            sql, new { ItemIds = q.ItemIds.ToArray(), Status = ActiveLoanStatus });
+        return rows.GroupBy(r => r.ItemId).ToDictionary(g => g.Key, g => g.Last());
+    }
+
+    public sealed record Row(int LoanId, int ItemId, DateTime DueDate);
+}

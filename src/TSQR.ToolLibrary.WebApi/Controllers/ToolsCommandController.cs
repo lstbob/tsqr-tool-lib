@@ -46,12 +46,17 @@ public sealed class ToolsCommandController(
     [Authorize(Policy = Permissions.ToolsManage)]
     [ProducesResponseType(typeof(ToolId), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ToolId>> Register(
         RegisterToolRequest request,
         CancellationToken ct
     )
     {
+        var owner = await _currentMember.GetMemberIdAsync(ct);
+        if (owner is null)
+            return ForbiddenUnlinked();
+
         var manufacturer = await _manufacturerLookup.GetByIdAsync(
             new ManufacturerId(request.ManufacturerId),
             ct
@@ -65,7 +70,7 @@ public sealed class ToolsCommandController(
             manufacturer,
             (ToolType)request.ToolType,
             (AmortizationRate)request.AmortizationRate,
-            new MemberId(request.OwnerId),
+            owner,
             request.SerialNumber,
             (Condition)request.InitialCondition,
             request.Metadata
@@ -183,11 +188,14 @@ public sealed class ToolsCommandController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult> Return(ReturnToolRequest request, CancellationToken ct)
     {
         var command = new ReturnToolCommand(
             new InventoryItemId(request.ItemId),
-            (Condition)request.ReturnedCondition
+            (Condition)request.ReturnedCondition,
+            await _currentMember.GetMemberIdAsync(ct),
+            _currentUser.HasPermission(Permissions.LoansManage)
         );
 
         var result = await _returnTool.ExecuteAsync(command, ct);
@@ -301,6 +309,11 @@ public sealed class ToolsCommandController(
 
         return null;
     }
+
+    private ActionResult ForbiddenUnlinked() =>
+        StatusCode(
+            StatusCodes.Status403Forbidden,
+            new ErrorResponse("Forbidden", "The signed-in account is not linked to a member."));
 
     private ActionResult ToErrorResult(Error error)
     {
