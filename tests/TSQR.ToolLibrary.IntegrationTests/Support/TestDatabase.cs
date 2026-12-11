@@ -20,6 +20,20 @@ internal sealed class TestDatabase(string connectionString)
         return (T)Convert.ChangeType(value, Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T));
     }
 
+    public async Task<IReadOnlyList<T>> ColumnAsync<T>(string sql, params (string Name, object? Value)[] args)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = CreateCommand(connection, sql, args);
+        await using var reader = await command.ExecuteReaderAsync();
+
+        var values = new List<T>();
+        while (await reader.ReadAsync())
+            values.Add((T)Convert.ChangeType(reader.GetValue(0), typeof(T)));
+
+        return values;
+    }
+
     public async Task<int> ExecuteAsync(string sql, params (string Name, object? Value)[] args)
     {
         await using var connection = new NpgsqlConnection(connectionString);

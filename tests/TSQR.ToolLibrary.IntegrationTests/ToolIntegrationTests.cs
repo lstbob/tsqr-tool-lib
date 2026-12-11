@@ -40,7 +40,7 @@ public sealed class ToolIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
 
         var first = await ReadJsonAsync(await client.GetAsync("/api/tools?page=1&pageSize=5"));
         var second = await ReadJsonAsync(await client.GetAsync("/api/tools?page=2&pageSize=5"));
-        var expectedTotal = await Database.ScalarAsync<long>("SELECT count(*) FROM Tools");
+        var expectedTotal = await Database.ScalarAsync<long>("SELECT count(*) FROM Tools WHERE CommunityId = 1");
 
         Assert.Equal(5, first.GetProperty("items").GetArrayLength());
         Assert.Equal(expectedTotal, first.GetProperty("totalCount").GetInt64());

@@ -22,22 +22,25 @@ internal static class TestTokens
         Guid? subject,
         string[] permissions,
         string? role = null,
-        bool includeCommunity = true) =>
-        Sign(SigningKey, subject, permissions, role, includeCommunity);
+        bool includeCommunity = true,
+        int communityId = 1) =>
+        Sign(SigningKey, subject, permissions, role, includeCommunity, communityId);
 
     public static string CreateWithOtherKey(
         Guid? subject,
         string[] permissions,
         string? role = null,
-        bool includeCommunity = true) =>
-        Sign(UnknownKey, subject, permissions, role, includeCommunity);
+        bool includeCommunity = true,
+        int communityId = 1) =>
+        Sign(UnknownKey, subject, permissions, role, includeCommunity, communityId);
 
     private static string Sign(
         RSA key,
         Guid? subject,
         string[] permissions,
         string? role,
-        bool includeCommunity)
+        bool includeCommunity,
+        int communityId)
     {
         var claims = new List<Claim>();
         if (subject is not null)
@@ -49,7 +52,7 @@ internal static class TestTokens
             claims.Add(new Claim("role", role));
 
         if (includeCommunity)
-            claims.Add(new Claim("community_id", "1"));
+            claims.Add(new Claim("community_id", communityId.ToString()));
 
         var now = DateTime.UtcNow;
         var descriptor = new SecurityTokenDescriptor
