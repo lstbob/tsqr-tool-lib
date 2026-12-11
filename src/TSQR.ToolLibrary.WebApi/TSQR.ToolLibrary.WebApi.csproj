@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="TSQR.Common.WebApi" Version="1.5.1" />
+    <PackageReference Include="TSQR.Common.Messaging.RabbitMq" Version="1.1.0" />
   </ItemGroup>
 
   <ItemGroup>

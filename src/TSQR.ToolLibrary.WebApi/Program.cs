@@ -1,4 +1,5 @@
 using TSQR.Common.Messaging;
+using TSQR.Common.Messaging.RabbitMq;
 using TSQR.Common.WebApi;
 using TSQR.ToolLibrary.Application;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
@@ -73,7 +74,10 @@ builder.Services.AddScoped<IDashboardQueries, DashboardQueries>();
 builder.Services.AddScoped<IReservationRepository, DapperReservationRepository>();
 builder.Services.AddScoped<IOutboxStore, DapperOutboxStore>();
 builder.Services.AddScoped<ICrossDomainEventBus, OutboxCrossDomainEventBus>();
-builder.Services.AddScoped<IIntegrationEventTransport, LoggingIntegrationEventTransport>();
+builder.Services.AddTsqrRabbitMqTransport(builder.Configuration);
+builder.Services.Remove(builder.Services.Single(d =>
+    d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RabbitMqExchangeInitializer)));
+builder.Services.AddHostedService<ResilientRabbitMqExchangeInitializer>();
 builder.Services.AddHostedService<OutboxPublisherService>();
 builder.Services.AddApplicationFeatures();
 
