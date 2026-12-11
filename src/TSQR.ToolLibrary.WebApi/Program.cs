@@ -74,10 +74,14 @@ builder.Services.AddScoped<IDashboardQueries, DashboardQueries>();
 builder.Services.AddScoped<IReservationRepository, DapperReservationRepository>();
 builder.Services.AddScoped<IOutboxStore, DapperOutboxStore>();
 builder.Services.AddScoped<ICrossDomainEventBus, OutboxCrossDomainEventBus>();
-builder.Services.AddTsqrRabbitMqTransport(builder.Configuration);
-builder.Services.Remove(builder.Services.Single(d =>
-    d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RabbitMqExchangeInitializer)));
-builder.Services.AddHostedService<ResilientRabbitMqExchangeInitializer>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["RabbitMq:Host"]))
+{
+    builder.Services.AddTsqrRabbitMqTransport(builder.Configuration);
+    builder.Services.Remove(builder.Services.Single(d =>
+        d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RabbitMqExchangeInitializer)));
+    builder.Services.AddHostedService<ResilientRabbitMqExchangeInitializer>();
+}
+
 builder.Services.AddHostedService<OutboxPublisherService>();
 builder.Services.AddApplicationFeatures();
 
