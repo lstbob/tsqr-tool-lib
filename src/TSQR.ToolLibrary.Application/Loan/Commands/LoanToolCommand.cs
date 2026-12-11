@@ -10,7 +10,6 @@ namespace TSQR.ToolLibrary.Application.Loan.Commands;
 public record LoanToolCommand(
     InventoryItemId ItemId,
     MemberId MemberId,
-    int CommunityId = 1,
     MemberId? ActorMemberId = null,
     bool CanLoanForOthers = false);
 
@@ -21,6 +20,7 @@ public class LoanToolCommandHandler(
     IToolRepository toolRepository,
     IPolicyRepository policyRepository,
     IReservationRepository reservationRepository,
+    ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
     : IInteractor<LoanToolCommand, Result>
 {
@@ -61,6 +61,10 @@ public class LoanToolCommandHandler(
         var item = await inventoryRepository.GetByIdAsync(command.ItemId, cancellationToken);
         if (item is null)
             return new NotFoundError(nameof(command.ItemId), "Inventory item not found.");
+
+        var communityResult = EnsureSameCommunity(member, item, command.ItemId);
+        if (communityResult.IsFailure)
+            return communityResult.Error;
 
         var reservations = await reservationRepository.GetByItemIdAsync(command.ItemId, cancellationToken);
         var queueService = new ReservationQueueService();
@@ -104,7 +108,7 @@ public class LoanToolCommandHandler(
             command.ItemId,
             policy.MaxLoanDurationDays,
             policy.LateFeePerDay,
-            command.CommunityId);
+            currentCommunity.CommunityId.Value);
         if (loanResult.IsFailure)
             return loanResult.Error;
 
@@ -114,6 +118,11 @@ public class LoanToolCommandHandler(
 
         return Result.Success();
     }
+
+    private static Result EnsureSameCommunity(MemberAgg member, InventoryItem item, InventoryItemId itemId) =>
+        member.CommunityId == item.CommunityId
+            ? Result.Success()
+            : new DomainError(nameof(itemId), "Member and inventory item belong to different communities.");
 
     private static Result EnsureItemCanBeLoaned(InventoryItem item)
     {

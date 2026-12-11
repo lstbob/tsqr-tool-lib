@@ -10,7 +10,7 @@ public class Manufacturer : ValueObject
     /// <summary>
     /// Initializes a new instance of the <see cref="Manufacturer"/> class.
     /// </summary>
-    private Manufacturer(ManufacturerId id, string name, int communityId = 0)
+    private Manufacturer(ManufacturerId id, string name, int communityId)
     {
         Id = id;
         Name = name;
@@ -21,7 +21,7 @@ public class Manufacturer : ValueObject
     public string Name { get; }
     public int CommunityId { get; }
 
-    public static Manufacturer Create(ManufacturerId id, string name, int communityId = 0)
+    public static Manufacturer Create(ManufacturerId id, string name, int communityId)
     {
         return new(id, name, communityId);
     }

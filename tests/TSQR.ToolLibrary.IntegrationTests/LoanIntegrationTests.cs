@@ -86,7 +86,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         using var client = ClientWith();
         var page = await ReadJsonAsync(await client.GetAsync("/api/loans?page=1&pageSize=5"));
         var forTool = await ReadJsonAsync(await client.GetAsync($"/api/loans?toolId={toolId}&page=1&pageSize=5"));
-        var expectedTotal = await Database.ScalarAsync<long>("SELECT count(*) FROM InventoryItems WHERE Status = 3");
+        var expectedTotal = await Database.ScalarAsync<long>("SELECT count(*) FROM InventoryItems WHERE Status = 3 AND CommunityId = 1");
 
         Assert.InRange(page.GetProperty("items").GetArrayLength(), 1, PageSize);
         Assert.True(page.GetProperty("totalCount").GetInt64() >= 1);

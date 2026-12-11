@@ -8,7 +8,6 @@ public record ReserveToolCommand(
     InventoryItemId ItemId,
     MemberId MemberId,
     DateTime ReservationDate,
-    int CommunityId = 1,
     MemberId? ActorMemberId = null,
     bool CanReserveForOthers = false);
 
@@ -17,6 +16,7 @@ public class ReserveToolCommandHandler(
     IRepository<InventoryItem, InventoryItemId> inventoryRepository,
     IToolRepository toolRepository,
     IPolicyRepository policyRepository,
+    ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
     : IInteractor<ReserveToolCommand, Result<ReservationId>>
 {
@@ -69,7 +69,7 @@ public class ReserveToolCommandHandler(
             command.MemberId,
             command.ReservationDate,
             policy.MaxLoanReservationDays,
-            command.CommunityId,
+            currentCommunity.CommunityId.Value,
             nextQueuePosition);
 
         if (reservationResult.IsFailure)

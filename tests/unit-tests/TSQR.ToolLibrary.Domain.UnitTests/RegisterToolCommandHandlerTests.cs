@@ -50,7 +50,7 @@ public class RegisterToolCommandHandlerTests
         new(
             "Cordless Drill",
             "18V cordless drill",
-            Manufacturer.Create(new ManufacturerId(1), "Acme"),
+            Manufacturer.Create(new ManufacturerId(1), "Acme", communityId: 1),
             ToolType.PowerTool,
             AmortizationRate.Low,
             OwnerId,
@@ -71,6 +71,7 @@ public class RegisterToolCommandHandlerTests
         return new RegisterToolCommandHandler(
             toolRepository,
             new FakeMemberRepository(ownerExists ? MakeOwner() : null),
+            new FakeCurrentCommunity(1),
             orchestrator);
     }
 

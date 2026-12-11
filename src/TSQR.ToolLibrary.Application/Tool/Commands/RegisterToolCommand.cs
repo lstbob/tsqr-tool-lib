@@ -12,12 +12,12 @@ public record RegisterToolCommand(
     MemberId OwnerId,
     string SerialNumber,
     Condition InitialCondition,
-    string? Metadata = null,
-    int CommunityId = 1);
+    string? Metadata = null);
 
 public class RegisterToolCommandHandler(
     IRepository<ToolAgg, ToolId> toolRepository,
     IRepository<MemberAgg, MemberId> memberRepository,
+    ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
     : IInteractor<RegisterToolCommand, Result<ToolId>>
 {
@@ -35,7 +35,7 @@ public class RegisterToolCommandHandler(
             command.Type,
             command.AmortizationRate,
             command.Metadata,
-            command.CommunityId);
+            currentCommunity.CommunityId.Value);
 
         if (toolResult.IsFailure)
             return toolResult.Error;
@@ -43,7 +43,7 @@ public class RegisterToolCommandHandler(
         var tool = toolResult.Value;
         await toolRepository.AddAsync(tool, cancellationToken);
         tool.AddDomainEvent(new InventoryItemRequiredEvent(
-            tool.Id, command.OwnerId, command.SerialNumber, command.InitialCondition, command.CommunityId));
+            tool.Id, command.OwnerId, command.SerialNumber, command.InitialCondition, currentCommunity.CommunityId.Value));
         await orchestrator.SaveEntitiesAsync(tool, cancellationToken);
 
         return tool.Id;

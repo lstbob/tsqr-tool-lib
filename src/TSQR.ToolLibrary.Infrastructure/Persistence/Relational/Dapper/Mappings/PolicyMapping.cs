@@ -63,7 +63,7 @@ public sealed class PolicyMapping : ISqlEntityMapping<Policy, PolicyId>
     public string DeleteSql =>
         "DELETE FROM Policies WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
 
-    public async Task<Policy?> GetByIdAsync(ISqlConnection db, PolicyId id)
+    public async Task<Policy?> GetByIdAsync(ISqlConnection db, PolicyId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<PolicyRow>(
             @"SELECT Id, ToolType, LocationId, Name, Description,

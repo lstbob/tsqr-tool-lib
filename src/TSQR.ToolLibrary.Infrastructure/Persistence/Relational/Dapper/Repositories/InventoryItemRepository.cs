@@ -14,6 +14,7 @@ internal sealed record MaintenanceRecordRow
     public MemberId? CompletedById { get; init; }
     public DateTime? CompletedDate { get; init; }
     public Condition? ResultingCondition { get; init; }
+    public int CommunityId { get; init; }
     public long RowVersion { get; init; }
 }
 
@@ -22,8 +23,9 @@ public sealed class InventoryItemRepository(
     ISqlEntityMapping<InventoryItem, InventoryItemId> itemMapping,
     ISqlEntityMapping<MaintenanceRecord, MaintenanceRecordId> recordMapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
-    : SqlRepository<InventoryItem, InventoryItemId>(uow, itemMapping, dialect, eventCollector),
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
+    : SqlRepository<InventoryItem, InventoryItemId>(uow, itemMapping, dialect, eventCollector, currentCommunity),
         IRepository<InventoryItem, InventoryItemId>
 {
     private static readonly MaintenanceStatus[] OpenStatuses =
@@ -42,12 +44,12 @@ public sealed class InventoryItemRepository(
 
         var row = await Database.QuerySingleOrDefaultAsync<MaintenanceRecordRow>(
             @"SELECT Id, ItemId, ReportedById, ReportedDate, Description,
-                     Status, CompletedById, CompletedDate, ResultingCondition,
+                     Status, CompletedById, CompletedDate, ResultingCondition, CommunityId,
                      xmin::text::bigint AS RowVersion
               FROM MaintenanceRecords
-              WHERE ItemId = @ItemId AND Status = ANY(@Statuses)
+              WHERE ItemId = @ItemId AND Status = ANY(@Statuses) AND CommunityId = @CommunityId
               ORDER BY Id DESC LIMIT 1",
-            new { ItemId = id.Value, Statuses = OpenStatusValues });
+            new { ItemId = id.Value, Statuses = OpenStatusValues, CommunityId = item.CommunityId });
 
         if (row is not null)
         {
@@ -60,7 +62,8 @@ public sealed class InventoryItemRepository(
                 row.Status,
                 row.CompletedById,
                 row.CompletedDate,
-                row.ResultingCondition);
+                row.ResultingCondition,
+                row.CommunityId);
 
             if (recordResult.IsSuccess)
             {

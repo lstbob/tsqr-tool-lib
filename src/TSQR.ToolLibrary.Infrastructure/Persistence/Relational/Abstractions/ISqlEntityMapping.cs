@@ -29,7 +29,7 @@ public interface ISqlEntityMapping<TEntity, TId> : ISqlEntityMapping
     where TEntity : Entity<TId>
     where TId : ValueObject
 {
-    Task<TEntity?> GetByIdAsync(ISqlConnection db, TId id);
+    Task<TEntity?> GetByIdAsync(ISqlConnection db, TId id, int communityId);
 
     /// <summary>
     /// Returns the current optimistic-concurrency token for a persisted row.

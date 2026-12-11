@@ -6,8 +6,9 @@ public sealed class ToolRepository(
     ISqlUnitOfWork uow,
     ISqlEntityMapping<Tool, ToolId> mapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
-    : SqlRepository<Tool, ToolId>(uow, mapping, dialect, eventCollector),
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
+    : SqlRepository<Tool, ToolId>(uow, mapping, dialect, eventCollector, currentCommunity),
         IToolRepository
 {
     public override async Task AddAsync(Tool entity, CancellationToken cancellationToken = default)

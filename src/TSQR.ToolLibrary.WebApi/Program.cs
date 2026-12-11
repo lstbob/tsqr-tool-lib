@@ -31,6 +31,7 @@ builder.Services.AddSingleton<IDbConnectionFactory>(_ => new PostgresConnectionF
 builder.Services.AddSingleton<ISqlDialect>(_ => new PostgresDialect());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<ICurrentCommunity, TenantContextCurrentCommunity>();
 builder.Services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
 
 builder.Services.AddScoped<ISqlUnitOfWork>(sp =>
