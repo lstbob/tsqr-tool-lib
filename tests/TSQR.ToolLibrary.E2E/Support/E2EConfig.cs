@@ -8,6 +8,16 @@ public static class E2EConfig
 
     public static string AdminPassword => Optional("TSQR_ADMIN_PASSWORD", "ChangeMe!123");
 
+    public static string MemberEmail(int memberId) =>
+        Optional($"TSQR_E2E_MEMBER_{memberId}_EMAIL", $"member{memberId}@townssquare.local");
+
+    public static string MemberPassword(int memberId) =>
+        Optional($"TSQR_E2E_MEMBER_{memberId}_PASSWORD", AdminPassword);
+
+    public static string UnlinkedEmail => Optional("TSQR_E2E_UNLINKED_EMAIL", "unlinked@townssquare.local");
+
+    public static string UnlinkedPassword => Optional("TSQR_E2E_UNLINKED_PASSWORD", AdminPassword);
+
     private static string Required(string name)
     {
         var value = Environment.GetEnvironmentVariable(name);

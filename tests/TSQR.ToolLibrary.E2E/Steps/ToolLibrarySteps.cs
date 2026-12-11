@@ -21,7 +21,6 @@ public sealed class ToolLibrarySteps(ToolLibraryApi api, ToolLibraryState tool)
             manufacturerId = 1,
             toolType = 2,
             amortizationRate = 2,
-            ownerId = 1,
             serialNumber = tool.SerialNumber,
             initialCondition = 1,
         });

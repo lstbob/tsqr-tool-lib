@@ -56,9 +56,11 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
         Assert.Equal("PIC-42", await Database.ScalarAsync<string>(
             "SELECT IdentificationReference FROM Members WHERE Id = @id", ("id", memberId)));
 
-        using var admin = ClientWith("members.manage");
+        var adminSubject = Guid.NewGuid();
+        await LinkMemberAsync(adminSubject, adminId);
+        using var admin = ClientFor(adminSubject, "members.manage");
         var response = await admin.PostAsJsonAsync(
-            "/api/members/approve-access", new { MemberId = memberId, AdminId = adminId });
+            "/api/members/approve-access", new { MemberId = memberId });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(await Database.ScalarAsync<bool>(
@@ -96,12 +98,12 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
     public async Task Request_access_twice_is_rejected_as_already_pending()
     {
         var memberId = await RegisterMemberAsync();
-        await RequestAccessAsync(memberId, 2, "PIC-42");
+        var subject = await RequestAccessAsync(memberId, 2, "PIC-42");
 
-        using var client = Factory.CreateClient();
+        using var client = ClientFor(subject);
         var response = await client.PostAsJsonAsync(
             "/api/members/request-access",
-            new { MemberId = memberId, IdentificationType = 2, IdentificationReference = "PIC-43" });
+            new { IdentificationType = 2, IdentificationReference = "PIC-43" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(
@@ -129,12 +131,15 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
         return ReadId(await ReadJsonAsync(response));
     }
 
-    private async Task RequestAccessAsync(int memberId, int identificationType, string reference)
+    private async Task<Guid> RequestAccessAsync(int memberId, int identificationType, string reference)
     {
-        using var client = Factory.CreateClient();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, memberId);
+        using var client = ClientFor(subject);
         var response = await client.PostAsJsonAsync(
             "/api/members/request-access",
-            new { MemberId = memberId, IdentificationType = identificationType, IdentificationReference = reference });
+            new { IdentificationType = identificationType, IdentificationReference = reference });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return subject;
     }
 }

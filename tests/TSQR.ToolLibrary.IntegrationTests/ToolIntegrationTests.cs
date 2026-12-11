@@ -11,7 +11,9 @@ public sealed class ToolIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
     public async Task Register_tool_persists_tool_and_inventory_item()
     {
         var serial = UniqueSerial();
-        using var client = ClientWith("tools.manage");
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 1);
+        using var client = ClientFor(subject, "tools.manage");
 
         var response = await client.PostAsJsonAsync("/api/tools/register", NewToolRequest(serial));
 

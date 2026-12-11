@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TSQR.Common.Errors;
 using TSQR.Common.Events;
 using TSQR.ToolLibrary.Application;
+using TSQR.ToolLibrary.Application.Errors;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
@@ -15,6 +16,7 @@ namespace TSQR.ToolLibrary.Domain.UnitTests;
 public class RenewLoanCommandHandlerTests
 {
     private static readonly MemberId BorrowerId = new(7);
+    private static readonly MemberId OtherMemberId = new(8);
     private static readonly InventoryItemId ItemId = new(1);
     private static readonly ToolId ToolId = new(1);
 
@@ -27,7 +29,7 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, loan.RenewalCount);
@@ -43,7 +45,7 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, null, null, null, uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(new LoanId(99)), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(new LoanId(99), ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.IsType<NotFoundError>(result.Error);
@@ -59,7 +61,7 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, null, MakeTool(), MakePolicy(), uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.IsType<NotFoundError>(result.Error);
@@ -75,7 +77,7 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, MakeItem(), null, MakePolicy(), uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.IsType<NotFoundError>(result.Error);
@@ -91,7 +93,7 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), null, uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.IsType<DomainError>(result.Error);
@@ -107,12 +109,85 @@ public class RenewLoanCommandHandlerTests
         var uow = new NoopUnitOfWork();
         var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
 
-        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.IsType<DomainError>(result.Error);
         Assert.Equal(2, loan.RenewalCount);
         Assert.Equal(0, loanRepository.UpdateCount);
+        Assert.Equal(0, uow.SaveChangesAsyncCallCount);
+    }
+
+    [Fact]
+    public async Task A_member_cannot_renew_another_members_loan()
+    {
+        var loan = MakeLoan();
+        var originalDueDate = loan.DueDate;
+        var loanRepository = new FakeLoanRepository(loan);
+        var uow = new NoopUnitOfWork();
+        var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
+
+        var result = await handler.ExecuteAsync(
+            new RenewLoanCommand(loan.Id, ActorMemberId: OtherMemberId, CanManageAny: false),
+            CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.IsType<ForbiddenError>(result.Error);
+        Assert.Equal(originalDueDate, loan.DueDate);
+        Assert.Equal(0, loan.RenewalCount);
+        Assert.Equal(0, loanRepository.UpdateCount);
+        Assert.Equal(0, uow.SaveChangesAsyncCallCount);
+    }
+
+    [Fact]
+    public async Task The_borrower_renews_their_own_loan()
+    {
+        var loan = MakeLoan();
+        var originalDueDate = loan.DueDate;
+        var loanRepository = new FakeLoanRepository(loan);
+        var uow = new NoopUnitOfWork();
+        var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
+
+        var result = await handler.ExecuteAsync(
+            new RenewLoanCommand(loan.Id, ActorMemberId: BorrowerId, CanManageAny: false),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(loan.DueDate > originalDueDate);
+        Assert.Equal(1, loan.RenewalCount);
+    }
+
+    [Fact]
+    public async Task Staff_with_loans_manage_renew_another_members_loan()
+    {
+        var loan = MakeLoan();
+        var originalDueDate = loan.DueDate;
+        var loanRepository = new FakeLoanRepository(loan);
+        var uow = new NoopUnitOfWork();
+        var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
+
+        var result = await handler.ExecuteAsync(
+            new RenewLoanCommand(loan.Id, ActorMemberId: OtherMemberId, CanManageAny: true),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(loan.DueDate > originalDueDate);
+        Assert.Equal(1, loanRepository.UpdateCount);
+        Assert.Equal(1, uow.SaveChangesAsyncCallCount);
+    }
+
+    [Fact]
+    public async Task Renew_without_an_actor_is_forbidden()
+    {
+        var loan = MakeLoan();
+        var loanRepository = new FakeLoanRepository(loan);
+        var uow = new NoopUnitOfWork();
+        var handler = CreateHandler(loanRepository, MakeItem(), MakeTool(), MakePolicy(), uow);
+
+        var result = await handler.ExecuteAsync(new RenewLoanCommand(loan.Id), CancellationToken.None);
+
+        Assert.IsType<ForbiddenError>(result.Error);
+        Assert.Equal(0, loan.RenewalCount);
         Assert.Equal(0, uow.SaveChangesAsyncCallCount);
     }
 

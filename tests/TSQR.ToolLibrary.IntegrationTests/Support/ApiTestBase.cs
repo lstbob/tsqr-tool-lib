@@ -26,6 +26,20 @@ public abstract class ApiTestBase(ToolLibraryApiFixture fixture) : IDisposable
             ("memberId", memberId),
             ("subject", subject));
 
+    protected async Task<int> CreateMemberAsync(bool verified = true) =>
+        await Database.ScalarAsync<int>(
+            @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber, Status, IsVerified)
+              VALUES ('Actor', 'Token', 'Tester', 30, '1 Test Street', @email, '555-0100', 1, @verified) RETURNING Id",
+            ("email", $"actor-{Guid.NewGuid():N}@example.test"),
+            ("verified", verified));
+
+    protected async Task<int> CreateLinkedMemberAsync(Guid subject)
+    {
+        var memberId = await CreateMemberAsync();
+        await LinkMemberAsync(subject, memberId);
+        return memberId;
+    }
+
     protected static string UniqueSerial() => $"IT-{Guid.NewGuid():N}";
 
     protected static object NewToolRequest(string serialNumber, string? description = null) => new
@@ -35,7 +49,6 @@ public abstract class ApiTestBase(ToolLibraryApiFixture fixture) : IDisposable
         ManufacturerId = 1,
         ToolType = 2,
         AmortizationRate = 2,
-        OwnerId = 1,
         SerialNumber = serialNumber,
         InitialCondition = 2,
     };

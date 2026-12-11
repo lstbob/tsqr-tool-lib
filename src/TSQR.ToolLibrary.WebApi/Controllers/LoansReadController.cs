@@ -16,12 +16,14 @@ namespace TSQR.ToolLibrary.WebApi.Controllers;
 [Route("api/loans")]
 public sealed class LoansReadController(
     IInteractor<GetInventoryQuery, PagedResult<InventoryListItem>> list,
-    IInteractor<GetInventoryByIdQuery, InventoryListItem?> byId) : ControllerBase
+    IInteractor<GetInventoryByIdQuery, InventoryListItem?> byId,
+    IInteractor<GetActiveLoansByItemQuery, IReadOnlyDictionary<int, GetActiveLoansByItemHandler.Row>> activeLoans)
+    : ControllerBase
 {
     private const int LoanedStatus = 3;
 
     [HttpGet]
-    public async Task<PagedResult<InventoryListItem>> List(
+    public async Task<PagedResult<LoanListItem>> List(
         [FromQuery] int? memberId,
         [FromQuery] int? toolId,
         [FromQuery][Range(1, int.MaxValue)] int page = 1,
@@ -31,12 +33,21 @@ public sealed class LoansReadController(
         // underlying inventory query doesn't expose today; expose that filtering
         // via the client by post-filtering until a dedicated loan query lands.
         var items = await list.ExecuteAsync(new GetInventoryQuery(toolId, LoanedStatus, page, pageSize));
-        if (memberId is > 0 && items.Items.Count > 0)
+        var rows = items.Items;
+        var total = items.TotalCount;
+        if (memberId is > 0 && rows.Count > 0)
         {
-            var filtered = items.Items.Where(i => i.CurrentHolderId == memberId).ToList();
-            return new PagedResult<InventoryListItem>(filtered, filtered.Count, page, pageSize);
+            rows = rows.Where(i => i.CurrentHolderId == memberId).ToList();
+            total = rows.Count;
         }
-        return items;
+
+        var loans = await activeLoans.ExecuteAsync(new GetActiveLoansByItemQuery(rows.Select(i => i.Id).ToList()));
+        var result = rows
+            .Select(i => loans.TryGetValue(i.Id, out var loan)
+                ? LoanListItem.From(i, loan.LoanId, loan.DueDate)
+                : LoanListItem.From(i, null, null))
+            .ToList();
+        return new PagedResult<LoanListItem>(result, total, page, pageSize);
     }
 
     [HttpGet("{id}")]
