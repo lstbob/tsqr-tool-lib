@@ -72,22 +72,21 @@ public sealed class InventoryItemMapping : ISqlEntityMapping<InventoryItem, Inve
               LastBorrowedDate = @LastBorrowedDate,
               LoanCount = @LoanCount,
               TotalUsageTimeTicks = @TotalUsageTimeTicks,
-              IsUnderRepair = @IsUnderRepair,
-              CommunityId = @CommunityId
-          WHERE Id = @Id AND xmin::text::bigint = @RowVersion
+              IsUnderRepair = @IsUnderRepair
+          WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
     public string DeleteSql =>
-        "DELETE FROM InventoryItems WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
+        "DELETE FROM InventoryItems WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion";
 
-    public async Task<InventoryItem?> GetByIdAsync(ISqlConnection db, InventoryItemId id)
+    public async Task<InventoryItem?> GetByIdAsync(ISqlConnection db, InventoryItemId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<InventoryItemRow>(
             @"SELECT Id, ToolId, OriginalOwnerId, InitialAcquisitionDate, SerialNumber,
                      Status, Condition, CurrentHolderId, LastBorrowedDate,
                      LoanCount, TotalUsageTimeTicks, IsUnderRepair, CommunityId,
                      xmin::text::bigint AS RowVersion
-              FROM InventoryItems WHERE Id = @Id", new { Id = id.Value });
+              FROM InventoryItems WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
         if (row is null)
             return null;
@@ -146,7 +145,7 @@ public sealed class InventoryItemMapping : ISqlEntityMapping<InventoryItem, Inve
         entity.RowVersion);
 
     public object ToDeleteParameters(InventoryItem entity) =>
-        new { Id = entity.Id.Value, RowVersion = entity.RowVersion };
+        new { Id = entity.Id.Value, CommunityId = entity.CommunityId, RowVersion = entity.RowVersion };
 
     public InventoryItemId CreateId(object databaseId) => new(Convert.ToInt32(databaseId));
 }

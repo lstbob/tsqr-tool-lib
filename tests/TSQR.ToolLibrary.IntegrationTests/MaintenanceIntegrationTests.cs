@@ -28,5 +28,5 @@ public sealed class MaintenanceIntegrationTests(ToolLibraryApiFixture fixture) :
 
     [Fact]
     public Task List_maintenance_returns_one_page_and_total_count() =>
-        AssertPageAsync("/api/maintenance", "SELECT count(*) FROM MaintenanceRecords");
+        AssertPageAsync("/api/maintenance", "SELECT count(*) FROM MaintenanceRecords WHERE CommunityId = 1");
 }

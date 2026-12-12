@@ -8,8 +8,9 @@ public sealed class DapperLoanRepository(
     ISqlUnitOfWork uow,
     ISqlEntityMapping<Loan, LoanId> mapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
-    : SqlRepository<Loan, LoanId>(uow, mapping, dialect, eventCollector), ILoanRepository
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
+    : SqlRepository<Loan, LoanId>(uow, mapping, dialect, eventCollector, currentCommunity), ILoanRepository
 {
     public async Task<IReadOnlyCollection<Loan>> GetActiveLoansByMemberAsync(
         MemberId memberId,
@@ -20,8 +21,8 @@ public sealed class DapperLoanRepository(
                      Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
                      xmin::text::bigint AS RowVersion
                FROM Loans
-               WHERE MemberId = @MemberId AND Status = @Status",
-            new { MemberId = memberId.Value, Status = (int)LoanStatus.Active });
+               WHERE MemberId = @MemberId AND Status = @Status AND CommunityId = @CommunityId",
+            new { MemberId = memberId.Value, Status = (int)LoanStatus.Active, CommunityId = CurrentCommunity.CommunityId.Value });
 
         return rows.Select(ToLoan).ToList();
     }
@@ -35,10 +36,10 @@ public sealed class DapperLoanRepository(
                      Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
                      xmin::text::bigint AS RowVersion
                FROM Loans
-               WHERE ItemId = @ItemId AND Status = @Status
+               WHERE ItemId = @ItemId AND Status = @Status AND CommunityId = @CommunityId
                ORDER BY CheckoutDate DESC
                LIMIT 1",
-            new { ItemId = itemId.Value, Status = (int)LoanStatus.Active });
+            new { ItemId = itemId.Value, Status = (int)LoanStatus.Active, CommunityId = CurrentCommunity.CommunityId.Value });
 
         var row = rows.FirstOrDefault();
         return row is null ? null : ToLoan(row);
@@ -53,8 +54,8 @@ public sealed class DapperLoanRepository(
         return Database.ExecuteScalarAsync<decimal>(
             @"SELECT COALESCE(SUM(FineAccrued), 0)
               FROM Loans
-              WHERE MemberId = @MemberId AND FineAccrued > 0",
-            new { MemberId = memberId.Value });
+              WHERE MemberId = @MemberId AND FineAccrued > 0 AND CommunityId = @CommunityId",
+            new { MemberId = memberId.Value, CommunityId = CurrentCommunity.CommunityId.Value });
     }
 
     private static Loan ToLoan(LoanRow row)

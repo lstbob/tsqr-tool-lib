@@ -9,7 +9,7 @@ namespace TSQR.ToolLibrary.WebApi.Queries;
 // ============================================================
 public record GetMembersQuery(string? Search, int? Status, int Page, int PageSize);
 
-public sealed class GetMembersHandler(ISqlUnitOfWork uow)
+public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetMembersQuery, PagedResult<MemberListItem>>
 {
     public async Task<PagedResult<MemberListItem>> ExecuteAsync(GetMembersQuery q, CancellationToken ct = default)
@@ -20,10 +20,11 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow)
                    m.Age, m.Email, m.PhoneNumber, m.Status, m.IsVerified,
                    m.MembershipType, m.StartDate, m.EndDate
             FROM Members m
-            WHERE 1=1
+            WHERE m.CommunityId = @CommunityId
             """;
         var where = new List<string>();
         var args = new DynamicParameters();
+        args.Add("CommunityId", currentCommunity.CommunityId.Value);
         args.Add("Offset", (q.Page - 1) * q.PageSize);
         args.Add("PageSize", q.PageSize);
         if (!string.IsNullOrWhiteSpace(q.Search))
@@ -38,7 +39,7 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow)
             args.Add("Status", q.Status);
         }
         var whereSql = where.Count > 0 ? " AND " + string.Join(" AND ", where) : "";
-        var countSql = $"SELECT COUNT(*) FROM Members m WHERE 1=1{whereSql}";
+        var countSql = $"SELECT COUNT(*) FROM Members m WHERE m.CommunityId = @CommunityId{whereSql}";
         var total = await uow.Connection.ExecuteScalarAsync<int>(countSql, args);
         var sql = $"{baseSql}{whereSql} ORDER BY m.LastName, m.FirstName LIMIT @PageSize OFFSET @Offset";
         var rows = await uow.Connection.QueryAsync<MemberRow>(sql, args);
@@ -58,14 +59,14 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow)
 
 public record GetMemberByIdQuery(int Id);
 
-public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow)
+public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetMemberByIdQuery, MemberDetail?>
 {
     public async Task<MemberDetail?> ExecuteAsync(GetMemberByIdQuery q, CancellationToken ct = default)
     {
         var r = await uow.Connection.QuerySingleOrDefaultAsync<MemberRow>(
-            "SELECT Id, FirstName, MiddleName, LastName, (LastName || ', ' || FirstName) AS FullName, Age, Address, Email, PhoneNumber, Status, IsVerified, VerifiedByAdminId, VerificationDate, MembershipType, StartDate, EndDate, AccessRequestStatus FROM Members WHERE Id = @Id",
-            new { q.Id });
+            "SELECT Id, FirstName, MiddleName, LastName, (LastName || ', ' || FirstName) AS FullName, Age, Address, Email, PhoneNumber, Status, IsVerified, VerifiedByAdminId, VerificationDate, MembershipType, StartDate, EndDate, AccessRequestStatus FROM Members WHERE Id = @Id AND CommunityId = @CommunityId",
+            new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
         if (r is null)
             return null;
         return new MemberDetail(
@@ -87,13 +88,14 @@ public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow)
 // ============================================================
 public record GetReservationsQuery(int? Status, int? MemberId, int Page, int PageSize);
 
-public sealed class GetReservationsHandler(ISqlUnitOfWork uow)
+public sealed class GetReservationsHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetReservationsQuery, PagedResult<ReservationListItem>>
 {
     public async Task<PagedResult<ReservationListItem>> ExecuteAsync(GetReservationsQuery q, CancellationToken ct = default)
     {
-        var where = new List<string>();
+        var where = new List<string> { "r.CommunityId = @CommunityId" };
         var args = new DynamicParameters();
+        args.Add("CommunityId", currentCommunity.CommunityId.Value);
         args.Add("Offset", (q.Page - 1) * q.PageSize);
         args.Add("PageSize", q.PageSize);
         if (q.Status is > 0) { where.Add("r.Status = @Status"); args.Add("Status", q.Status); }
@@ -131,7 +133,7 @@ public sealed class GetReservationsHandler(ISqlUnitOfWork uow)
 
 public record GetReservationByIdQuery(int Id);
 
-public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow)
+public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetReservationByIdQuery, ReservationListItem?>
 {
     public async Task<ReservationListItem?> ExecuteAsync(GetReservationByIdQuery q, CancellationToken ct = default)
@@ -145,9 +147,9 @@ public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow)
             JOIN InventoryItems i ON i.Id = r.ItemId
             JOIN Tools t ON t.Id = i.ToolId
             JOIN Members m ON m.Id = r.MemberId
-            WHERE r.Id = @Id
+            WHERE r.Id = @Id AND r.CommunityId = @CommunityId
             """;
-        var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id });
+        var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
         if (r is null)
             return null;
         return new ReservationListItem(
@@ -166,13 +168,14 @@ public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow)
 // ============================================================
 public record GetInventoryQuery(int? ToolId, int? Status, int Page, int PageSize);
 
-public sealed class GetInventoryHandler(ISqlUnitOfWork uow)
+public sealed class GetInventoryHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetInventoryQuery, PagedResult<InventoryListItem>>
 {
     public async Task<PagedResult<InventoryListItem>> ExecuteAsync(GetInventoryQuery q, CancellationToken ct = default)
     {
-        var where = new List<string>();
+        var where = new List<string> { "i.CommunityId = @CommunityId" };
         var args = new DynamicParameters();
+        args.Add("CommunityId", currentCommunity.CommunityId.Value);
         args.Add("Offset", (q.Page - 1) * q.PageSize);
         args.Add("PageSize", q.PageSize);
         if (q.ToolId is > 0) { where.Add("i.ToolId = @ToolId"); args.Add("ToolId", q.ToolId); }
@@ -219,7 +222,7 @@ public sealed class GetInventoryHandler(ISqlUnitOfWork uow)
 
 public record GetInventoryByIdQuery(int Id);
 
-public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow)
+public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetInventoryByIdQuery, InventoryListItem?>
 {
     public async Task<InventoryListItem?> ExecuteAsync(GetInventoryByIdQuery q, CancellationToken ct = default)
@@ -239,9 +242,9 @@ public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow)
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members om ON om.Id = i.OriginalOwnerId
             LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId
-            WHERE i.Id = @Id
+            WHERE i.Id = @Id AND i.CommunityId = @CommunityId
             """;
-        var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id });
+        var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
         if (r is null)
             return null;
         return new InventoryListItem(
@@ -261,7 +264,7 @@ public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow)
 
 public record GetActiveLoansByItemQuery(IReadOnlyCollection<int> ItemIds);
 
-public sealed class GetActiveLoansByItemHandler(ISqlUnitOfWork uow)
+public sealed class GetActiveLoansByItemHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetActiveLoansByItemQuery, IReadOnlyDictionary<int, GetActiveLoansByItemHandler.Row>>
 {
     private const int ActiveLoanStatus = 1;
@@ -275,11 +278,11 @@ public sealed class GetActiveLoansByItemHandler(ISqlUnitOfWork uow)
         const string sql = """
             SELECT Id AS LoanId, ItemId, DueDate
             FROM Loans
-            WHERE ItemId = ANY(@ItemIds) AND Status = @Status
+            WHERE ItemId = ANY(@ItemIds) AND Status = @Status AND CommunityId = @CommunityId
             ORDER BY Id
             """;
         var rows = await uow.Connection.QueryAsync<Row>(
-            sql, new { ItemIds = q.ItemIds.ToArray(), Status = ActiveLoanStatus });
+            sql, new { ItemIds = q.ItemIds.ToArray(), Status = ActiveLoanStatus, CommunityId = currentCommunity.CommunityId.Value });
         return rows.GroupBy(r => r.ItemId).ToDictionary(g => g.Key, g => g.Last());
     }
 

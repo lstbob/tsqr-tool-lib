@@ -3,15 +3,18 @@ using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 
 namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Repositories;
 
-public sealed class MemberAccountRepository(ISqlUnitOfWork uow) : IMemberAccountRepository
+public sealed class MemberAccountRepository(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity) : IMemberAccountRepository
 {
     public async Task<MemberId?> GetBySubjectAsync(
         Guid authSubject,
         CancellationToken ct = default)
     {
         var memberId = await uow.Connection.ExecuteScalarAsync<int?>(
-            "SELECT MemberId FROM MemberAccounts WHERE AuthSubject = @AuthSubject",
-            new { AuthSubject = authSubject });
+            @"SELECT ma.MemberId
+              FROM MemberAccounts ma
+              JOIN Members m ON m.Id = ma.MemberId
+              WHERE ma.AuthSubject = @AuthSubject AND m.CommunityId = @CommunityId",
+            new { AuthSubject = authSubject, CommunityId = currentCommunity.CommunityId.Value });
 
         return memberId.HasValue ? new MemberId(memberId.Value) : null;
     }

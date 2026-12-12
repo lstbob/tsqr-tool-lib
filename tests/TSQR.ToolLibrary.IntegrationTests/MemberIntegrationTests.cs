@@ -39,7 +39,7 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
 
     [Fact]
     public Task List_members_returns_one_page_and_total_count() =>
-        AssertPageAsync("/api/members", "SELECT count(*) FROM Members");
+        AssertPageAsync("/api/members", "SELECT count(*) FROM Members WHERE CommunityId = 1");
 
     [Fact]
     public async Task Request_then_approve_access_verifies_member_after_reload()

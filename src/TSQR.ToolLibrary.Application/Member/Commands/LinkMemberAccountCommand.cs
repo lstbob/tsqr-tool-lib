@@ -22,8 +22,10 @@ public class LinkMemberAccountCommandHandler(
         if (member is null)
             return new NotFoundError(nameof(command.MemberId), "Member not found.");
 
+        var linkedCommunityId = await accounts.GetCommunityIdBySubjectAsync(command.AuthSubject, cancellationToken);
         var existing = await accounts.GetBySubjectAsync(command.AuthSubject, cancellationToken);
-        if (existing is not null && existing != command.MemberId)
+        var linkedInOtherCommunity = linkedCommunityId is not null && existing is null;
+        if (linkedInOtherCommunity || (existing is not null && existing != command.MemberId))
             return new ValidationError(
                 nameof(command.AuthSubject),
                 "Auth subject is already linked to another member.");

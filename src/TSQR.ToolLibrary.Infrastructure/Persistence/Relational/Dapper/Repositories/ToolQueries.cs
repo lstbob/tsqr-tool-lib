@@ -3,7 +3,7 @@ using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 
 namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Repositories;
 
-public sealed class ToolQueries(ISqlUnitOfWork uow) : IToolQueries
+public sealed class ToolQueries(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity) : IToolQueries
 {
     public async Task<List<Tool>> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -12,7 +12,9 @@ public sealed class ToolQueries(ISqlUnitOfWork uow) : IToolQueries
                      m.Id AS ManufacturerId, m.Name AS ManufacturerName
               FROM Tools t
               INNER JOIN Manufacturers m ON m.Id = t.ManufacturerId
-              ORDER BY t.Model"
+              WHERE t.CommunityId = @CommunityId
+              ORDER BY t.Model",
+            new { CommunityId = currentCommunity.CommunityId.Value }
         );
 
         return rows.Select(r =>
@@ -20,7 +22,7 @@ public sealed class ToolQueries(ISqlUnitOfWork uow) : IToolQueries
                     new ToolId(r.Id),
                     r.Model,
                     r.Description,
-                    Manufacturer.Create(new ManufacturerId(r.ManufacturerId), r.ManufacturerName),
+                    Manufacturer.Create(new ManufacturerId(r.ManufacturerId), r.ManufacturerName, currentCommunity.CommunityId.Value),
                     (ToolType)r.ToolType,
                     (AmortizationRate)r.AmortizationRate,
                     r.Metadata
@@ -32,11 +34,13 @@ public sealed class ToolQueries(ISqlUnitOfWork uow) : IToolQueries
     public async Task<ToolStats> GetStatsAsync(CancellationToken cancellationToken = default)
     {
         var typeStats = await uow.Connection.QueryAsync<StatsRow>(
-            "SELECT ToolType AS Key, COUNT(*)::int AS Count FROM Tools GROUP BY ToolType ORDER BY Key"
+            "SELECT ToolType AS Key, COUNT(*)::int AS Count FROM Tools WHERE CommunityId = @CommunityId GROUP BY ToolType ORDER BY Key",
+            new { CommunityId = currentCommunity.CommunityId.Value }
         );
 
         var scarcityStats = await uow.Connection.QueryAsync<StatsRow>(
-            "SELECT sl.ScarcityLevel AS Key, COUNT(*)::int AS Count FROM ToolScarcityByLocation sl GROUP BY sl.ScarcityLevel ORDER BY Key"
+            "SELECT sl.ScarcityLevel AS Key, COUNT(*)::int AS Count FROM ToolScarcityByLocation sl INNER JOIN Tools t ON t.Id = sl.ToolId WHERE t.CommunityId = @CommunityId GROUP BY sl.ScarcityLevel ORDER BY Key",
+            new { CommunityId = currentCommunity.CommunityId.Value }
         );
 
         return new ToolStats(

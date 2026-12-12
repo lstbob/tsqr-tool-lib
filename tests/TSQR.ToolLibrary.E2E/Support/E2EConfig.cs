@@ -18,6 +18,14 @@ public static class E2EConfig
 
     public static string UnlinkedPassword => Optional("TSQR_E2E_UNLINKED_PASSWORD", AdminPassword);
 
+    public static string Community2Email => Optional("TSQR_E2E_COMMUNITY2_EMAIL", "community2@townssquare.local");
+
+    public static string Community2Password => Optional("TSQR_E2E_COMMUNITY2_PASSWORD", AdminPassword);
+
+    public static string NoCommunityEmail => Optional("TSQR_E2E_NO_COMMUNITY_EMAIL", "nocommunity@townssquare.local");
+
+    public static string NoCommunityPassword => Optional("TSQR_E2E_NO_COMMUNITY_PASSWORD", AdminPassword);
+
     private static string Required(string name)
     {
         var value = Environment.GetEnvironmentVariable(name);

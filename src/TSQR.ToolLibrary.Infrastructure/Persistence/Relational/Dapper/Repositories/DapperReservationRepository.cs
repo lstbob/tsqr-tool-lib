@@ -8,8 +8,9 @@ public sealed class DapperReservationRepository(
     ISqlUnitOfWork uow,
     ISqlEntityMapping<Reservation, ReservationId> mapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
-    : SqlRepository<Reservation, ReservationId>(uow, mapping, dialect, eventCollector), IReservationRepository
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
+    : SqlRepository<Reservation, ReservationId>(uow, mapping, dialect, eventCollector, currentCommunity), IReservationRepository
 {
     public async Task<IReadOnlyCollection<Reservation>> GetByItemIdAsync(
         InventoryItemId itemId,
@@ -19,8 +20,8 @@ public sealed class DapperReservationRepository(
         var rows = await Database.QueryAsync<ReservationRow>(
             @"SELECT Id, ItemId, MemberId, ReservationDate, ExpiryDate, Status,
                      IsConfirmed, QueuePosition, CommunityId, xmin::text::bigint AS RowVersion
-              FROM Reservations WHERE ItemId = @ItemId",
-            new { ItemId = itemId.Value }
+              FROM Reservations WHERE ItemId = @ItemId AND CommunityId = @CommunityId",
+            new { ItemId = itemId.Value, CommunityId = CurrentCommunity.CommunityId.Value }
         );
 
         return rows.Select(r =>
