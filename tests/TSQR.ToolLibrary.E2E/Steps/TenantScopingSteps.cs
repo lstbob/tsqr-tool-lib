@@ -138,19 +138,31 @@ public sealed class TenantScopingSteps(
     }
 
     [Then("the total count does not count a row of community 1")]
-    public void ThenTheTotalCountDoesNotCountARowOfCommunity1()
+    public async Task ThenTheTotalCountDoesNotCountARowOfCommunity1()
     {
+        var path = lastListPath ?? throw new InvalidOperationException("No list was requested.");
+        await api.SendAsync(HttpMethod.Get, path, null);
+        Assert.Equal(200, api.StatusCode);
         var body = api.ParseBody();
-        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("totalCount", out var total))
+        var communityTwo = Items(body).Select(IdOf).ToList();
+        var distinct = communityTwo.ToHashSet();
+        Assert.Equal(communityTwo.Count, distinct.Count);
+
+        if (body.ValueKind == JsonValueKind.Object)
         {
-            return;
+            Assert.True(body.TryGetProperty("totalCount", out var total), "The list has no totalCount.");
+            Assert.True(distinct.Count < PageSize, "The page is full, so the count cannot be compared.");
+            Assert.Equal(distinct.Count, total.GetInt32());
         }
 
-        var items = Items(body).Count();
-        if (items < PageSize)
+        var communityOne = await AsAdminAsync(async () =>
         {
-            Assert.Equal(items, total.GetInt32());
-        }
+            await api.SendAsync(HttpMethod.Get, path, null);
+            Assert.Equal(200, api.StatusCode);
+            return Items(api.ParseBody()).Select(IdOf).ToHashSet();
+        });
+
+        Assert.Empty(distinct.Intersect(communityOne));
     }
 
     [Then("the figures count no tool, member, item or reservation of community 1")]
