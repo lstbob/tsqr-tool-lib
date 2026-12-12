@@ -31,6 +31,8 @@ public sealed class TenantScopingSteps(
             await api.SendAsync(HttpMethod.Post, "/api/members/register", MemberBody($"c1-{Guid.NewGuid():N}@example.test"));
             Assert.True(api.StatusCode == 200, $"Registering the member failed with status {api.StatusCode}.");
             memberId = JsonValues.ReadId(api.ParseBody());
+            await api.SendAsync(HttpMethod.Post, "/api/members/verify", JsonSerializer.Serialize(new { memberId, adminId = 1 }));
+            Assert.True(api.StatusCode == 200, $"Verifying the member failed with status {api.StatusCode}.");
         });
     }
 
