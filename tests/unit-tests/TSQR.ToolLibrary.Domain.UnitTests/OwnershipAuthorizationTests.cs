@@ -87,6 +87,7 @@ public class OwnershipAuthorizationTests
         var handler = new ReserveToolCommandHandler(
             new FakeReservationRepository(null),
             new NoopInventoryRepository(),
+            new NoopMemberRepository(),
             new NoopToolRepository(),
             new NoopPolicyRepository(),
             new FakeCurrentCommunity(1),

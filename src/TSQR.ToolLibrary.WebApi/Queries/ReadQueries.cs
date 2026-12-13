@@ -113,7 +113,7 @@ public sealed class GetReservationsHandler(ISqlUnitOfWork uow, ICurrentCommunity
             FROM Reservations r
             JOIN InventoryItems i ON i.Id = r.ItemId
             JOIN Tools t ON t.Id = i.ToolId
-            JOIN Members m ON m.Id = r.MemberId
+            LEFT JOIN Members m ON m.Id = r.MemberId AND m.CommunityId = r.CommunityId
             {whereSql}
             ORDER BY r.ReservationDate DESC
             LIMIT @PageSize OFFSET @Offset
@@ -146,7 +146,7 @@ public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow, ICurrentCommun
             FROM Reservations r
             JOIN InventoryItems i ON i.Id = r.ItemId
             JOIN Tools t ON t.Id = i.ToolId
-            JOIN Members m ON m.Id = r.MemberId
+            LEFT JOIN Members m ON m.Id = r.MemberId AND m.CommunityId = r.CommunityId
             WHERE r.Id = @Id AND r.CommunityId = @CommunityId
             """;
         var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
@@ -197,8 +197,8 @@ public sealed class GetInventoryHandler(ISqlUnitOfWork uow, ICurrentCommunity cu
                    i.LastBorrowedDate, i.LoanCount, i.IsUnderRepair
             FROM InventoryItems i
             JOIN Tools t ON t.Id = i.ToolId
-            LEFT JOIN Members om ON om.Id = i.OriginalOwnerId
-            LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId
+            LEFT JOIN Members om ON om.Id = i.OriginalOwnerId AND om.CommunityId = i.CommunityId
+            LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId AND cm.CommunityId = i.CommunityId
             """;
         var pagedSql = $"{fixedSql}{whereSql} ORDER BY i.Id LIMIT @PageSize OFFSET @Offset";
 
@@ -240,8 +240,8 @@ public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow, ICurrentCommunit
                    i.LastBorrowedDate, i.LoanCount, i.IsUnderRepair
             FROM InventoryItems i
             JOIN Tools t ON t.Id = i.ToolId
-            LEFT JOIN Members om ON om.Id = i.OriginalOwnerId
-            LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId
+            LEFT JOIN Members om ON om.Id = i.OriginalOwnerId AND om.CommunityId = i.CommunityId
+            LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId AND cm.CommunityId = i.CommunityId
             WHERE i.Id = @Id AND i.CommunityId = @CommunityId
             """;
         var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });

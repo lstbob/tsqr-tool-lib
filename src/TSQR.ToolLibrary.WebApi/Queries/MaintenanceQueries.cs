@@ -37,8 +37,8 @@ public sealed class GetMaintenanceHandler(ISqlUnitOfWork uow, ICurrentCommunity 
             FROM MaintenanceRecords mr
             JOIN InventoryItems i ON i.Id = mr.ItemId
             JOIN Tools t ON t.Id = i.ToolId
-            LEFT JOIN Members rm ON rm.Id = mr.ReportedById
-            LEFT JOIN Members cm ON cm.Id = mr.CompletedById
+            LEFT JOIN Members rm ON rm.Id = mr.ReportedById AND rm.CommunityId = mr.CommunityId
+            LEFT JOIN Members cm ON cm.Id = mr.CompletedById AND cm.CommunityId = mr.CommunityId
             """;
         var pagedSql = $"{sql}{whereSql} ORDER BY mr.ReportedDate DESC LIMIT @PageSize OFFSET @Offset";
 

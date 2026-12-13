@@ -85,6 +85,7 @@ public sealed class TenantScopingTests
         var handler = new ReserveToolCommandHandler(
             reservationRepository: reservations,
             inventoryRepository: new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, null, MakeItem(CommunityB)),
+            memberRepository: new StoreRepository<Member, MemberId>(m => m.CommunityId, new FakeCurrentCommunity(CommunityB), MakeMember(CommunityB)),
             toolRepository: new ConstantToolRepository(MakeTool()),
             policyRepository: new ConstantPolicyRepository(MakePolicy()),
             currentCommunity: new FakeCurrentCommunity(CommunityB),
@@ -177,7 +178,10 @@ public sealed class TenantScopingTests
         var item = MakeItem(CommunityA);
         var items = new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, new FakeCurrentCommunity(CommunityB), item);
         var uow = new CountingUnitOfWork();
-        var handler = new MarkToolAsLostCommandHandler(items, NewOrchestrator(uow, new RecordingEventDispatcher()));
+        var handler = new MarkToolAsLostCommandHandler(
+            items,
+            new StoreRepository<Member, MemberId>(m => m.CommunityId, new FakeCurrentCommunity(CommunityB)),
+            NewOrchestrator(uow, new RecordingEventDispatcher()));
 
         var result = await handler.ExecuteAsync(
             new MarkToolAsLostCommand(ItemId, BorrowerId),
@@ -222,6 +226,94 @@ public sealed class TenantScopingTests
         Assert.Equal(0, reservations.UpdateCount);
         Assert.Equal(0, uow.SaveCount);
     }
+
+    [Fact]
+    public async Task A_member_of_community_A_cannot_be_named_in_a_command_of_community_B_reserve_tool()
+    {
+        var reservations = new AddedReservationRepository();
+        var uow = new CountingUnitOfWork();
+        var handler = new ReserveToolCommandHandler(
+            reservationRepository: reservations,
+            inventoryRepository: new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, new FakeCurrentCommunity(CommunityB), MakeItem(CommunityB)),
+            memberRepository: CommunityBMembersHolding(MakeMember(CommunityA)),
+            toolRepository: new ConstantToolRepository(MakeTool()),
+            policyRepository: new ConstantPolicyRepository(MakePolicy()),
+            currentCommunity: new FakeCurrentCommunity(CommunityB),
+            orchestrator: NewOrchestrator(uow, new RecordingEventDispatcher()));
+
+        var result = await handler.ExecuteAsync(
+            new ReserveToolCommand(ItemId, BorrowerId, DateTime.UtcNow, CanReserveForOthers: true),
+            CancellationToken.None);
+
+        Assert.IsType<NotFoundError>(result.Error);
+        Assert.Empty(reservations.Added);
+        Assert.Equal(0, uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task A_member_of_community_A_cannot_be_named_in_a_command_of_community_B_mark_tool_for_repair()
+    {
+        var item = MakeItem(CommunityB);
+        var items = new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, new FakeCurrentCommunity(CommunityB), item);
+        var uow = new CountingUnitOfWork();
+        var handler = new MarkToolForRepairCommandHandler(
+            items,
+            CommunityBMembersHolding(MakeMember(CommunityA)),
+            NewOrchestrator(uow, new RecordingEventDispatcher()));
+
+        var result = await handler.ExecuteAsync(
+            new MarkToolForRepairCommand(ItemId, BorrowerId, "Broken chuck"),
+            CancellationToken.None);
+
+        Assert.IsType<NotFoundError>(result.Error);
+        Assert.Equal(ItemStatus.Available, item.Status);
+        Assert.Equal(0, items.UpdateCount);
+        Assert.Equal(0, uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task A_member_of_community_A_cannot_be_named_in_a_command_of_community_B_complete_repair()
+    {
+        var item = MakeItem(CommunityB);
+        var items = new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, new FakeCurrentCommunity(CommunityB), item);
+        var uow = new CountingUnitOfWork();
+        var handler = new CompleteRepairCommandHandler(
+            items,
+            CommunityBMembersHolding(MakeMember(CommunityA)),
+            NewOrchestrator(uow, new RecordingEventDispatcher()));
+
+        var result = await handler.ExecuteAsync(
+            new CompleteRepairCommand(ItemId, BorrowerId, Condition.Good),
+            CancellationToken.None);
+
+        Assert.IsType<NotFoundError>(result.Error);
+        Assert.Equal(0, items.UpdateCount);
+        Assert.Equal(0, uow.SaveCount);
+    }
+
+    [Fact]
+    public async Task A_member_of_community_A_cannot_be_named_in_a_command_of_community_B_mark_tool_as_lost()
+    {
+        var item = MakeItem(CommunityB);
+        var items = new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, new FakeCurrentCommunity(CommunityB), item);
+        var uow = new CountingUnitOfWork();
+        var handler = new MarkToolAsLostCommandHandler(
+            items,
+            CommunityBMembersHolding(MakeMember(CommunityA)),
+            NewOrchestrator(uow, new RecordingEventDispatcher()));
+
+        var result = await handler.ExecuteAsync(
+            new MarkToolAsLostCommand(ItemId, BorrowerId),
+            CancellationToken.None);
+
+        Assert.IsType<NotFoundError>(result.Error);
+        Assert.Equal(ItemStatus.Available, item.Status);
+        Assert.Equal(0, items.UpdateCount);
+        Assert.Equal(0, uow.SaveCount);
+    }
+
+    private static StoreRepository<Member, MemberId> CommunityBMembersHolding(Member member) =>
+        new(m => m.CommunityId, new FakeCurrentCommunity(CommunityB), member);
 
     private static DomainEventOrchestrator NewOrchestrator(CountingUnitOfWork uow, RecordingEventDispatcher dispatcher) =>
         new(uow, dispatcher, new DomainEventCollector(), NullLogger<DomainEventOrchestrator>.Instance);
