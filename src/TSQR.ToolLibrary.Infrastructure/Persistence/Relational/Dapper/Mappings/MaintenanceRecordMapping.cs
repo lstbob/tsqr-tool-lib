@@ -13,6 +13,7 @@ internal sealed record MaintenanceRecordRow
     public MemberId? CompletedById { get; init; }
     public DateTime? CompletedDate { get; init; }
     public Condition? ResultingCondition { get; init; }
+    public int CommunityId { get; init; }
     public long RowVersion { get; init; }
 }
 
@@ -24,7 +25,8 @@ internal sealed record MaintenanceRecordInsertDto(
     MaintenanceStatus Status,
     int? CompletedById,
     DateTime? CompletedDate,
-    Condition? ResultingCondition);
+    Condition? ResultingCondition,
+    int CommunityId);
 
 internal sealed record MaintenanceRecordUpdateDto(
     int Id,
@@ -36,6 +38,7 @@ internal sealed record MaintenanceRecordUpdateDto(
     int? CompletedById,
     DateTime? CompletedDate,
     Condition? ResultingCondition,
+    int CommunityId,
     long RowVersion);
 
 public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceRecord, MaintenanceRecordId>
@@ -44,9 +47,9 @@ public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceReco
 
     public string InsertSql =>
         @"INSERT INTO MaintenanceRecords (ItemId, ReportedById, ReportedDate, Description, Status,
-                CompletedById, CompletedDate, ResultingCondition)
+                CompletedById, CompletedDate, ResultingCondition, CommunityId)
           VALUES (@ItemId, @ReportedById, @ReportedDate, @Description, @Status,
-                @CompletedById, @CompletedDate, @ResultingCondition)
+                @CompletedById, @CompletedDate, @ResultingCondition, @CommunityId)
 ";
 
     public string UpdateSql =>
@@ -55,19 +58,19 @@ public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceReco
               ReportedDate = @ReportedDate, Description = @Description,
               Status = @Status, CompletedById = @CompletedById,
               CompletedDate = @CompletedDate, ResultingCondition = @ResultingCondition
-          WHERE Id = @Id AND xmin::text::bigint = @RowVersion
+          WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
     public string DeleteSql =>
-        "DELETE FROM MaintenanceRecords WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
+        "DELETE FROM MaintenanceRecords WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion";
 
-    public async Task<MaintenanceRecord?> GetByIdAsync(ISqlConnection db, MaintenanceRecordId id)
+    public async Task<MaintenanceRecord?> GetByIdAsync(ISqlConnection db, MaintenanceRecordId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<MaintenanceRecordRow>(
             @"SELECT Id, ItemId, ReportedById, ReportedDate, Description,
-                     Status, CompletedById, CompletedDate, ResultingCondition,
+                     Status, CompletedById, CompletedDate, ResultingCondition, CommunityId,
                      xmin::text::bigint AS RowVersion
-              FROM MaintenanceRecords WHERE Id = @Id", new { Id = id.Value });
+              FROM MaintenanceRecords WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
         if (row is null) return null;
 
@@ -80,7 +83,8 @@ public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceReco
             row.Status,
             row.CompletedById,
             row.CompletedDate,
-            row.ResultingCondition);
+            row.ResultingCondition,
+            row.CommunityId);
 
         if (!recordResult.IsSuccess)
             return null;
@@ -102,7 +106,8 @@ public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceReco
         entity.Status,
         entity.CompletedById?.Value,
         entity.CompletedDate,
-        entity.ResultingCondition);
+        entity.ResultingCondition,
+        entity.CommunityId);
 
     public object ToUpdateParameters(MaintenanceRecord entity) => new MaintenanceRecordUpdateDto(
         entity.Id.Value,
@@ -114,10 +119,11 @@ public sealed class MaintenanceRecordMapping : ISqlEntityMapping<MaintenanceReco
         entity.CompletedById?.Value,
         entity.CompletedDate,
         entity.ResultingCondition,
+        entity.CommunityId,
         entity.RowVersion);
 
     public object ToDeleteParameters(MaintenanceRecord entity) =>
-        new { Id = entity.Id.Value, RowVersion = entity.RowVersion };
+        new { Id = entity.Id.Value, CommunityId = entity.CommunityId, RowVersion = entity.RowVersion };
 
     public MaintenanceRecordId CreateId(object databaseId) => new(Convert.ToInt32(databaseId));
 }

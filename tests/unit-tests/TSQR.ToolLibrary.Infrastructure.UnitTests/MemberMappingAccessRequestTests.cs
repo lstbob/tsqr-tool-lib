@@ -74,7 +74,7 @@ public sealed class MemberMappingAccessRequestTests
             ["IdentificationReference"] = "VID-7",
         });
 
-        var member = await Mapping.GetByIdAsync(db, new MemberId(7));
+        var member = await Mapping.GetByIdAsync(db, new MemberId(7), 1);
 
         Assert.NotNull(member);
         Assert.Equal(AccessRequestStatus.Pending, member.AccessRequestStatus);
@@ -93,7 +93,7 @@ public sealed class MemberMappingAccessRequestTests
             ["IdentificationReference"] = null,
         });
 
-        var member = await Mapping.GetByIdAsync(db, new MemberId(7));
+        var member = await Mapping.GetByIdAsync(db, new MemberId(7), 1);
 
         Assert.NotNull(member);
         Assert.Equal(AccessRequestStatus.NotSet, member.AccessRequestStatus);
@@ -119,7 +119,7 @@ public sealed class MemberMappingAccessRequestTests
             },
         })
         {
-            var member = await Mapping.GetByIdAsync(new RowConnection(values), new MemberId(7));
+            var member = await Mapping.GetByIdAsync(new RowConnection(values), new MemberId(7), 1);
 
             Assert.NotNull(member);
             Assert.Null(member.Identification);

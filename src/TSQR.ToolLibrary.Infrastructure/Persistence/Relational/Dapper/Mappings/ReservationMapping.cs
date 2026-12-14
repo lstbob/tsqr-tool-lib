@@ -53,19 +53,19 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
               ReservationDate = @ReservationDate, ExpiryDate = @ExpiryDate,
               Status = @Status, IsConfirmed = @IsConfirmed,
               QueuePosition = @QueuePosition
-          WHERE Id = @Id AND xmin::text::bigint = @RowVersion
+          WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
     public string DeleteSql =>
-        "DELETE FROM Reservations WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
+        "DELETE FROM Reservations WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion";
 
-    public async Task<Reservation?> GetByIdAsync(ISqlConnection db, ReservationId id)
+    public async Task<Reservation?> GetByIdAsync(ISqlConnection db, ReservationId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<ReservationRow>(
             @"SELECT Id, ItemId, MemberId, ReservationDate, ExpiryDate,
                      Status, IsConfirmed, QueuePosition, CommunityId,
                      xmin::text::bigint AS RowVersion
-              FROM Reservations WHERE Id = @Id", new { Id = id.Value });
+              FROM Reservations WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
         if (row is null)
             return null;
@@ -113,7 +113,7 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
         entity.RowVersion);
 
     public object ToDeleteParameters(Reservation entity) =>
-        new { Id = entity.Id.Value, RowVersion = entity.RowVersion };
+        new { Id = entity.Id.Value, CommunityId = entity.CommunityId, RowVersion = entity.RowVersion };
 
     public ReservationId CreateId(object databaseId) => new(Convert.ToInt32(databaseId));
 }

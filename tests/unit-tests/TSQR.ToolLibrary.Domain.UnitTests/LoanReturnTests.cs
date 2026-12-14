@@ -162,6 +162,7 @@ public class LoanReturnTests
             new FakeToolRepository(MakeTool()),
             new FakePolicyRepository(MakePolicy()),
             new FakeReservationRepository(),
+            new FakeCurrentCommunity(1),
             orchestrator);
 
         var result = await handler.ExecuteAsync(
@@ -279,7 +280,7 @@ public class LoanReturnTests
     private static Tool MakeTool() =>
         Tool.Create(
             ToolId, "Cordless Drill", "18V cordless drill",
-            Manufacturer.Create(new ManufacturerId(1), "Acme"), ToolType.PowerTool, AmortizationRate.Low);
+            Manufacturer.Create(new ManufacturerId(1), "Acme", communityId: 1), ToolType.PowerTool, AmortizationRate.Low);
 
     private static Policy MakePolicy()
     {

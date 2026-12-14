@@ -119,7 +119,8 @@ public sealed class SqlRepositoryTests
             new FakeSqlUnitOfWork(connection),
             mapping,
             new FakeDialect(),
-            collector ?? new FakeDomainEventCollector());
+            collector ?? new FakeDomainEventCollector(),
+            new FakeCurrentCommunity(1));
 
     private sealed class TestEntity(StringId id) : Entity<StringId>(id), IAggregateRoot
     {
@@ -229,7 +230,7 @@ public sealed class SqlRepositoryTests
         public string DeleteSql =>
             "DELETE FROM TestEntities WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
 
-        public Task<TestEntity?> GetByIdAsync(ISqlConnection db, StringId id)
+        public Task<TestEntity?> GetByIdAsync(ISqlConnection db, StringId id, int communityId)
         {
             LastRequestedId = id;
             return Task.FromResult(Entity);

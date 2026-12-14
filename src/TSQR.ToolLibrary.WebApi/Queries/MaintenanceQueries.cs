@@ -9,13 +9,14 @@ namespace TSQR.ToolLibrary.WebApi.Queries;
 // ============================================================
 public record GetMaintenanceQuery(int? ItemId, int? Status, int Page, int PageSize);
 
-public sealed class GetMaintenanceHandler(ISqlUnitOfWork uow)
+public sealed class GetMaintenanceHandler(ISqlUnitOfWork uow, ICurrentCommunity currentCommunity)
     : IInteractor<GetMaintenanceQuery, PagedResult<MaintenanceListItem>>
 {
     public async Task<PagedResult<MaintenanceListItem>> ExecuteAsync(GetMaintenanceQuery q, CancellationToken ct = default)
     {
-        var where = new List<string>();
+        var where = new List<string> { "mr.CommunityId = @CommunityId" };
         var args = new DynamicParameters();
+        args.Add("CommunityId", currentCommunity.CommunityId.Value);
         args.Add("Offset", (q.Page - 1) * q.PageSize);
         args.Add("PageSize", q.PageSize);
         if (q.ItemId is > 0) { where.Add("mr.ItemId = @ItemId"); args.Add("ItemId", q.ItemId); }
@@ -36,8 +37,8 @@ public sealed class GetMaintenanceHandler(ISqlUnitOfWork uow)
             FROM MaintenanceRecords mr
             JOIN InventoryItems i ON i.Id = mr.ItemId
             JOIN Tools t ON t.Id = i.ToolId
-            LEFT JOIN Members rm ON rm.Id = mr.ReportedById
-            LEFT JOIN Members cm ON cm.Id = mr.CompletedById
+            LEFT JOIN Members rm ON rm.Id = mr.ReportedById AND rm.CommunityId = mr.CommunityId
+            LEFT JOIN Members cm ON cm.Id = mr.CompletedById AND cm.CommunityId = mr.CommunityId
             """;
         var pagedSql = $"{sql}{whereSql} ORDER BY mr.ReportedDate DESC LIMIT @PageSize OFFSET @Offset";
 

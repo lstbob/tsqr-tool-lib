@@ -10,7 +10,7 @@ public sealed class MemberAccountRepositoryTests
     {
         var subject = Guid.NewGuid();
         var connection = new FakeSqlConnection { ScalarResult = 42 };
-        var repository = new MemberAccountRepository(new FakeSqlUnitOfWork(connection));
+        var repository = new MemberAccountRepository(new FakeSqlUnitOfWork(connection), new FakeCurrentCommunity(1));
 
         var communityId = await repository.GetCommunityIdBySubjectAsync(subject);
 
@@ -27,7 +27,7 @@ public sealed class MemberAccountRepositoryTests
     public async Task GetCommunityIdBySubjectAsync_ReturnsNullWhenSubjectIsUnlinked()
     {
         var connection = new FakeSqlConnection { ScalarResult = null };
-        var repository = new MemberAccountRepository(new FakeSqlUnitOfWork(connection));
+        var repository = new MemberAccountRepository(new FakeSqlUnitOfWork(connection), new FakeCurrentCommunity(1));
 
         var communityId = await repository.GetCommunityIdBySubjectAsync(Guid.NewGuid());
 

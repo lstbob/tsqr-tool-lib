@@ -62,5 +62,5 @@ public sealed class ReservationIntegrationTests(ToolLibraryApiFixture fixture) :
 
     [Fact]
     public Task List_reservations_returns_one_page_and_total_count() =>
-        AssertPageAsync("/api/reservations", "SELECT count(*) FROM Reservations");
+        AssertPageAsync("/api/reservations", "SELECT count(*) FROM Reservations WHERE CommunityId = 1");
 }

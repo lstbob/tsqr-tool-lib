@@ -1,3 +1,4 @@
+using MemberAgg = TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.Member;
 using ReservationAgg = TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate.Reservation;
 using ToolAgg = TSQR.ToolLibrary.Domain.Aggregates.ToolAggregate.Tool;
 using PolicyAgg = TSQR.ToolLibrary.Domain.Aggregates.PolicyAggregate.Policy;
@@ -8,15 +9,16 @@ public record ReserveToolCommand(
     InventoryItemId ItemId,
     MemberId MemberId,
     DateTime ReservationDate,
-    int CommunityId = 1,
     MemberId? ActorMemberId = null,
     bool CanReserveForOthers = false);
 
 public class ReserveToolCommandHandler(
     IReservationRepository reservationRepository,
     IRepository<InventoryItem, InventoryItemId> inventoryRepository,
+    IRepository<MemberAgg, MemberId> memberRepository,
     IToolRepository toolRepository,
     IPolicyRepository policyRepository,
+    ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
     : IInteractor<ReserveToolCommand, Result<ReservationId>>
 {
@@ -29,6 +31,11 @@ public class ReserveToolCommandHandler(
             "reserve a tool");
         if (accessResult.IsFailure)
             return accessResult.Error;
+
+        var memberResult = await memberRepository.EnsureInCommunityAsync(
+            command.MemberId, nameof(command.MemberId), cancellationToken);
+        if (memberResult.IsFailure)
+            return memberResult.Error;
 
         // Load the InventoryItem so we can resolve the Tool, and from there the
         // active Policy. The (ToolType, null) lookup returns the global policy
@@ -69,7 +76,7 @@ public class ReserveToolCommandHandler(
             command.MemberId,
             command.ReservationDate,
             policy.MaxLoanReservationDays,
-            command.CommunityId,
+            currentCommunity.CommunityId.Value,
             nextQueuePosition);
 
         if (reservationResult.IsFailure)

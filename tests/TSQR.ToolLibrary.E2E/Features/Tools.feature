@@ -1,6 +1,9 @@
 @e2e
 Feature: Tool catalog
-  Anyone can browse the tools of the Tool Library through the gateway.
+  A signed-in caller browses the tools of their community through the gateway.
+
+  Background:
+    Given I am signed in as the admin
 
   @api @REQ-1
   Scenario: The tool list returns the first page of 20 tools by default
@@ -38,8 +41,7 @@ Feature: Tool catalog
 
   @api @REQ-5
   Scenario: A caller reads one tool by its id
-    Given I am signed in as the admin
-    And a tool is registered with one inventory item
+    Given a tool is registered with one inventory item
     When I read the registered tool
     Then the response status is 200
     And the response JSON "id" is the registered "tool id"
