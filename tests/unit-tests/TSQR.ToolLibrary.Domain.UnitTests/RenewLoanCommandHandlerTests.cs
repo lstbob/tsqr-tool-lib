@@ -248,7 +248,7 @@ public class RenewLoanCommandHandlerTests
             ToolId,
             "Cordless Drill",
             "18V cordless drill",
-            Manufacturer.Create(new ManufacturerId(1), "Acme"),
+            Manufacturer.Create(new ManufacturerId(1), "Acme", communityId: 1),
             ToolType.PowerTool,
             AmortizationRate.Low);
 

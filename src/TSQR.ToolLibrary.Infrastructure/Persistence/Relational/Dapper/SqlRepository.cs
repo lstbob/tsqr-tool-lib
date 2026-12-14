@@ -6,20 +6,22 @@ public class SqlRepository<TEntity, TId>(
     ISqlUnitOfWork uow,
     ISqlEntityMapping<TEntity, TId> mapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
     : IRelationalRepository<TEntity, TId>
     where TEntity : Entity<TId>, IAggregateRoot
     where TId : ValueObject
 {
     public IUnitOfWork UnitOfWork => uow;
     protected ISqlConnection Database => uow.Connection;
+    protected ICurrentCommunity CurrentCommunity => currentCommunity;
 
     public virtual Task<TEntity?> GetByIdAsync(
         TId id,
         CancellationToken cancellationToken = default
     )
     {
-        return mapping.GetByIdAsync(uow.Connection, id);
+        return mapping.GetByIdAsync(uow.Connection, id, currentCommunity.CommunityId.Value);
     }
 
     public virtual async Task AddAsync(

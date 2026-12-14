@@ -11,3 +11,4 @@ global using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
 global using TSQR.ToolLibrary.Domain.Aggregates.PolicyAggregate;
 global using TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate;
 global using TSQR.ToolLibrary.Domain.Aggregates.ToolAggregate;
+global using TSQR.ToolLibrary.Application.Security;

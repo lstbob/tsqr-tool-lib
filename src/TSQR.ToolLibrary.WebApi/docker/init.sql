@@ -281,3 +281,11 @@ INSERT INTO MaintenanceRecords (ItemId, ReportedById, ReportedDate, Description,
     (3, 3, '2024-12-01 09:00:00', 'Chuck is slipping under load, needs replacement', 2, 8, NULL, NULL),
     (8, 3, '2024-12-05 10:00:00', 'Wire feed mechanism jams occasionally, needs cleaning and adjustment', 1, NULL, NULL, NULL),
     (1, 2, '2024-11-10 14:00:00', 'Handle cracked after heavy use, replaced handle and rebalanced', 3, 3, '2024-11-20 16:00:00', 4);
+
+ALTER TABLE Members ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE Tools ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE InventoryItems ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE Manufacturers ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE Loans ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE Reservations ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE MaintenanceRecords ADD COLUMN IF NOT EXISTS CommunityId INTEGER NOT NULL DEFAULT 1;

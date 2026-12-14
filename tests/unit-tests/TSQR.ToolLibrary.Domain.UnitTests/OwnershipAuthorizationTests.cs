@@ -87,8 +87,10 @@ public class OwnershipAuthorizationTests
         var handler = new ReserveToolCommandHandler(
             new FakeReservationRepository(null),
             new NoopInventoryRepository(),
+            new NoopMemberRepository(),
             new NoopToolRepository(),
             new NoopPolicyRepository(),
+            new FakeCurrentCommunity(1),
             MakeOrchestrator(new NoopUnitOfWork()));
 
         var result = await handler.ExecuteAsync(
@@ -112,6 +114,7 @@ public class OwnershipAuthorizationTests
             new NoopToolRepository(),
             new NoopPolicyRepository(),
             new FakeReservationRepository(null),
+            new FakeCurrentCommunity(1),
             MakeOrchestrator(new NoopUnitOfWork()));
 
         var result = await handler.ExecuteAsync(
