@@ -8,7 +8,7 @@ internal sealed record InventoryItemRow
     public int ToolId { get; init; }
     public int OriginalOwnerId { get; init; }
     public DateTime InitialAcquisitionDate { get; init; }
-    public string SerialNumber { get; init; }
+    public string SerialNumber { get; init; } = null!;
     public ItemStatus Status { get; init; }
     public Condition Condition { get; init; }
     public int? CurrentHolderId { get; init; }

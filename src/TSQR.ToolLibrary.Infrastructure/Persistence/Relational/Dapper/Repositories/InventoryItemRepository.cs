@@ -5,11 +5,11 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Reposito
 
 internal sealed record MaintenanceRecordRow
 {
-    public MaintenanceRecordId Id { get; init; }
-    public InventoryItemId ItemId { get; init; }
-    public MemberId ReportedById { get; init; }
+    public MaintenanceRecordId Id { get; init; } = null!;
+    public InventoryItemId ItemId { get; init; } = null!;
+    public MemberId ReportedById { get; init; } = null!;
     public DateTime ReportedDate { get; init; }
-    public string Description { get; init; }
+    public string Description { get; init; } = null!;
     public MaintenanceStatus Status { get; init; }
     public MemberId? CompletedById { get; init; }
     public DateTime? CompletedDate { get; init; }
@@ -84,7 +84,7 @@ public sealed class InventoryItemRepository(
         var repair = entity.GetCurrentRepair();
         if (repair is not null)
         {
-            var sql = recordMapping.InsertSql + dialect.SelectInsertedIdSuffix;
+            var sql = recordMapping.InsertSql + Dialect.SelectInsertedIdSuffix;
             var databaseId = await Database.ExecuteScalarAsync<object>(
                 sql,
                 recordMapping.ToInsertParameters(repair));
@@ -108,7 +108,7 @@ public sealed class InventoryItemRepository(
         {
             if (repair.IsTransient())
             {
-                var sql = recordMapping.InsertSql + dialect.SelectInsertedIdSuffix;
+                var sql = recordMapping.InsertSql + Dialect.SelectInsertedIdSuffix;
                 var databaseId = Database.ExecuteScalar<object>(
                     sql,
                     recordMapping.ToInsertParameters(repair));

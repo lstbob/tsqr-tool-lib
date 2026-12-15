@@ -4,9 +4,9 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 
 internal sealed record ReservationRow
 {
-    public ReservationId Id { get; init; }
-    public InventoryItemId ItemId { get; init; }
-    public MemberId MemberId { get; init; }
+    public ReservationId Id { get; init; } = null!;
+    public InventoryItemId ItemId { get; init; } = null!;
+    public MemberId MemberId { get; init; } = null!;
     public DateTime ReservationDate { get; init; }
     public DateTime ExpiryDate { get; init; }
     public ReservationStatus Status { get; init; }
