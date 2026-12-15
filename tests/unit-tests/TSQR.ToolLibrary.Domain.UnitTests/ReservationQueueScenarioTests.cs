@@ -333,14 +333,15 @@ public class ReservationQueueScenarioTests
             "555-0100", MemberStatus.Active, isVerified: true, verifiedByAdminId: new MemberId(99),
             verificationDate: DateTime.UtcNow, communityId: 1);
         var tool = Tool.Create(ToolId, "Cordless Drill", "18V cordless drill",
-            Manufacturer.Create(new ManufacturerId(1), "Acme"), ToolType.PowerTool, AmortizationRate.Low);
+            Manufacturer.Create(new ManufacturerId(1), "Acme", communityId: 1), ToolType.PowerTool, AmortizationRate.Low);
         var policy = Policy.Create(new PolicyId(1), ToolType.PowerTool, locationId: null, "Power tools",
             "Default", lateFeePerDay: 1m, maxLoanDurationDays: 7, maxRenewalCount: 2,
             maxLoanReservationDays: 14).Value;
         return new LoanToolCommandHandler(
             new FakeRepository<Member, MemberId>(member), loans,
             new FakeRepository<InventoryItem, InventoryItemId>(MakeItem(ItemStatus.Reserved)),
-            new FakeToolRepository(tool), new FakePolicyRepository(policy), reservations, Orchestrator());
+            new FakeToolRepository(tool), new FakePolicyRepository(policy), reservations,
+            new FakeCurrentCommunity(1), Orchestrator());
     }
 
     private class FakeRepository<TEntity, TId>(TEntity entity) : IRepository<TEntity, TId>

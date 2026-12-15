@@ -90,16 +90,16 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
               Status = @Status, IsVerified = @IsVerified,
               VerifiedByAdminId = @VerifiedByAdminId, VerificationDate = @VerificationDate,
               MembershipType = @MembershipType, StartDate = @StartDate, EndDate = @EndDate,
-              CommunityId = @CommunityId, AccessRequestStatus = @AccessRequestStatus,
+              AccessRequestStatus = @AccessRequestStatus,
               IdentificationType = @IdentificationType,
               IdentificationReference = @IdentificationReference
-          WHERE Id = @Id AND xmin::text::bigint = @RowVersion
+          WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
     public string DeleteSql =>
-        "DELETE FROM Members WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
+        "DELETE FROM Members WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion";
 
-    public async Task<Member?> GetByIdAsync(ISqlConnection db, MemberId id)
+    public async Task<Member?> GetByIdAsync(ISqlConnection db, MemberId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<MemberRow>(
             @"SELECT Id, FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber,
@@ -107,7 +107,7 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
                      MembershipType, StartDate, EndDate, CommunityId,
                      AccessRequestStatus, IdentificationType, IdentificationReference,
                      xmin::text::bigint AS RowVersion
-              FROM Members WHERE Id = @Id", new { Id = id.Value });
+              FROM Members WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
         if (row is null)
             return null;
@@ -191,7 +191,7 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
         entity.RowVersion);
 
     public object ToDeleteParameters(Member entity) =>
-        new { Id = entity.Id.Value, RowVersion = entity.RowVersion };
+        new { Id = entity.Id.Value, CommunityId = entity.CommunityId, RowVersion = entity.RowVersion };
 
     public MemberId CreateId(object databaseId) => new(Convert.ToInt32(databaseId));
 }

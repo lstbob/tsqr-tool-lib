@@ -9,10 +9,10 @@ public class MaintenanceRecord : Entity<MaintenanceRecordId>
         DateTime reportedDate,
         string description,
         MaintenanceStatus status,
-        MemberId? completedById = null,
-        DateTime? completedDate = null,
-        Condition? resultingCondition = null,
-        int communityId = 0) : base(id)
+        MemberId? completedById,
+        DateTime? completedDate,
+        Condition? resultingCondition,
+        int communityId) : base(id)
     {
         ItemId = itemId;
         ReportedById = reportedById;
@@ -39,7 +39,7 @@ public class MaintenanceRecord : Entity<MaintenanceRecordId>
         InventoryItemId itemId,
         MemberId reportedById,
         string description,
-        int communityId = 0)
+        int communityId)
     {
         if (itemId is null)
             return new ValidationError(nameof(itemId), "Item ID is required.");
@@ -57,7 +57,10 @@ public class MaintenanceRecord : Entity<MaintenanceRecordId>
             DateTime.UtcNow,
             descriptionResult.Value,
             MaintenanceStatus.Reported,
-            communityId: communityId);
+            null,
+            null,
+            null,
+            communityId);
     }
 
     public static Result<MaintenanceRecord> Create(
@@ -70,7 +73,7 @@ public class MaintenanceRecord : Entity<MaintenanceRecordId>
         MemberId? completedById,
         DateTime? completedDate,
         Condition? resultingCondition,
-        int communityId = 0)
+        int communityId)
     {
         if (itemId is null)
             return new ValidationError(nameof(itemId), "Item ID is required.");

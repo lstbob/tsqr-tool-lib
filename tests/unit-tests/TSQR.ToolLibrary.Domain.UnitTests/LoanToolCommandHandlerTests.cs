@@ -169,6 +169,7 @@ public class LoanToolCommandHandlerTests
             new FakeToolRepository(tool),
             new FakePolicyRepository(policy),
             new FakeReservationRepository(),
+            new FakeCurrentCommunity(1),
             orchestrator);
     }
 
@@ -223,7 +224,7 @@ public class LoanToolCommandHandlerTests
             ToolId,
             "Cordless Drill",
             "18V cordless drill",
-            Manufacturer.Create(new ManufacturerId(1), "Acme"),
+            Manufacturer.Create(new ManufacturerId(1), "Acme", communityId: 1),
             ToolType.PowerTool,
             AmortizationRate.Low);
 

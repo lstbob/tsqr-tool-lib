@@ -19,6 +19,12 @@ public abstract class ApiTestBase(ToolLibraryApiFixture fixture) : IDisposable
     protected HttpClient ClientFor(Guid subject, params string[] permissions) =>
         Factory.CreateAuthorizedClient(TestTokens.Create(subject, permissions));
 
+    protected HttpClient ClientForCommunity(int communityId, Guid subject, params string[] permissions) =>
+        Factory.CreateAuthorizedClient(TestTokens.Create(subject, permissions, communityId: communityId));
+
+    protected HttpClient ClientWithoutCommunity(params string[] permissions) =>
+        Factory.CreateAuthorizedClient(TestTokens.Create(Guid.NewGuid(), permissions, includeCommunity: false));
+
     protected async Task LinkMemberAsync(Guid subject, int memberId) =>
         await Database.ExecuteAsync(
             @"INSERT INTO MemberAccounts (MemberId, AuthSubject) VALUES (@memberId, @subject)
@@ -26,16 +32,17 @@ public abstract class ApiTestBase(ToolLibraryApiFixture fixture) : IDisposable
             ("memberId", memberId),
             ("subject", subject));
 
-    protected async Task<int> CreateMemberAsync(bool verified = true) =>
+    protected async Task<int> CreateMemberAsync(bool verified = true, int communityId = 1) =>
         await Database.ScalarAsync<int>(
-            @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber, Status, IsVerified)
-              VALUES ('Actor', 'Token', 'Tester', 30, '1 Test Street', @email, '555-0100', 1, @verified) RETURNING Id",
+            @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber, Status, IsVerified, CommunityId)
+              VALUES ('Actor', 'Token', 'Tester', 30, '1 Test Street', @email, '555-0100', 1, @verified, @communityId) RETURNING Id",
             ("email", $"actor-{Guid.NewGuid():N}@example.test"),
-            ("verified", verified));
+            ("verified", verified),
+            ("communityId", communityId));
 
-    protected async Task<int> CreateLinkedMemberAsync(Guid subject)
+    protected async Task<int> CreateLinkedMemberAsync(Guid subject, int communityId = 1)
     {
-        var memberId = await CreateMemberAsync();
+        var memberId = await CreateMemberAsync(communityId: communityId);
         await LinkMemberAsync(subject, memberId);
         return memberId;
     }
@@ -53,20 +60,25 @@ public abstract class ApiTestBase(ToolLibraryApiFixture fixture) : IDisposable
         InitialCondition = 2,
     };
 
-    protected async Task<(int ToolId, int ItemId, string SerialNumber)> CreateAvailableItemAsync()
+    protected async Task<(int ToolId, int ItemId, string SerialNumber)> CreateAvailableItemAsync(
+        int communityId = 1,
+        int manufacturerId = 1)
     {
         var serial = UniqueSerial();
 
         var toolId = await Database.ScalarAsync<int>(
-            @"INSERT INTO Tools (Model, Description, ManufacturerId, ToolType, AmortizationRate)
-              VALUES (@model, 'Integration test tool', 1, 2, 2) RETURNING Id",
-            ("model", $"Integration model {serial}"));
+            @"INSERT INTO Tools (Model, Description, ManufacturerId, ToolType, AmortizationRate, CommunityId)
+              VALUES (@model, 'Integration test tool', @manufacturerId, 2, 2, @communityId) RETURNING Id",
+            ("model", $"Integration model {serial}"),
+            ("manufacturerId", manufacturerId),
+            ("communityId", communityId));
 
         var itemId = await Database.ScalarAsync<int>(
-            @"INSERT INTO InventoryItems (ToolId, OriginalOwnerId, InitialAcquisitionDate, SerialNumber, Status, Condition)
-              VALUES (@toolId, 1, now(), @serial, 1, 2) RETURNING Id",
+            @"INSERT INTO InventoryItems (ToolId, OriginalOwnerId, InitialAcquisitionDate, SerialNumber, Status, Condition, CommunityId)
+              VALUES (@toolId, 1, now(), @serial, 1, 2, @communityId) RETURNING Id",
             ("toolId", toolId),
-            ("serial", serial));
+            ("serial", serial),
+            ("communityId", communityId));
 
         return (toolId, itemId, serial);
     }

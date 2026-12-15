@@ -11,11 +11,11 @@ public record RegisterMemberCommand(
     string Email,
     string PhoneNumber,
     MemberStatus Status,
-    MembershipRecord? Record = null,
-    int CommunityId = 1);
+    MembershipRecord? Record = null);
 
 public class RegisterMemberCommandHandler(
     IRepository<MemberAgg, MemberId> memberRepository,
+    ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
     : IInteractor<RegisterMemberCommand, Result<MemberId>>
 {
@@ -31,7 +31,7 @@ public class RegisterMemberCommandHandler(
             command.PhoneNumber,
             command.Status,
             command.Record,
-            command.CommunityId);
+            currentCommunity.CommunityId.Value);
 
         if (memberResult.IsFailure)
             return memberResult.Error;

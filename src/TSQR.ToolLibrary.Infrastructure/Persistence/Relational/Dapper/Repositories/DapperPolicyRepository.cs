@@ -10,8 +10,9 @@ public sealed class DapperPolicyRepository(
     ISqlUnitOfWork uow,
     ISqlEntityMapping<Policy, PolicyId> mapping,
     ISqlDialect dialect,
-    IDomainEventCollector eventCollector)
-    : SqlRepository<Policy, PolicyId>(uow, mapping, dialect, eventCollector), IPolicyRepository
+    IDomainEventCollector eventCollector,
+    ICurrentCommunity currentCommunity)
+    : SqlRepository<Policy, PolicyId>(uow, mapping, dialect, eventCollector, currentCommunity), IPolicyRepository
 {
     public async Task<Policy?> GetByToolTypeAsync(
         ToolType toolType,

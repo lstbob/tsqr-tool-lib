@@ -58,20 +58,20 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
               DueDate = @DueDate, ItemId = @ItemId,
               Status = @Status, ReturnedDate = @ReturnedDate,
               FineAccrued = @FineAccrued, LateFeePerDay = @LateFeePerDay,
-              RenewalCount = @RenewalCount, CommunityId = @CommunityId
-          WHERE Id = @Id AND xmin::text::bigint = @RowVersion
+              RenewalCount = @RenewalCount
+          WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
     public string DeleteSql =>
-        "DELETE FROM Loans WHERE Id = @Id AND xmin::text::bigint = @RowVersion";
+        "DELETE FROM Loans WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion";
 
-    public async Task<Loan?> GetByIdAsync(ISqlConnection db, LoanId id)
+    public async Task<Loan?> GetByIdAsync(ISqlConnection db, LoanId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<LoanRow>(
             @"SELECT Id, MemberId, CheckoutDate, DueDate, ItemId,
                      Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
                      xmin::text::bigint AS RowVersion
-               FROM Loans WHERE Id = @Id", new { Id = id.Value });
+               FROM Loans WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
         if (row is null)
             return null;
@@ -124,7 +124,7 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
         entity.RowVersion);
 
     public object ToDeleteParameters(Loan entity) =>
-        new { Id = entity.Id.Value, RowVersion = entity.RowVersion };
+        new { Id = entity.Id.Value, CommunityId = entity.CommunityId, RowVersion = entity.RowVersion };
 
     public LoanId CreateId(object databaseId) => new(Convert.ToInt32(databaseId));
 }
