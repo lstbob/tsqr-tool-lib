@@ -1,7 +1,7 @@
+using TSQR.Common.Errors;
 using Microsoft.Extensions.Logging.Abstractions;
 using TSQR.Common.Events;
 using TSQR.ToolLibrary.Application;
-using TSQR.ToolLibrary.Application.Errors;
 using TSQR.ToolLibrary.Application.Inventory.Commands;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
