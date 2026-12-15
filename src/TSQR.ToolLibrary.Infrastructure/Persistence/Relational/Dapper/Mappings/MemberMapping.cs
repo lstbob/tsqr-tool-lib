@@ -4,14 +4,14 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 
 internal sealed record MemberRow
 {
-    public MemberId Id { get; init; }
-    public string FirstName { get; init; }
-    public string MiddleName { get; init; }
-    public string LastName { get; init; }
+    public MemberId Id { get; init; } = null!;
+    public string FirstName { get; init; } = null!;
+    public string MiddleName { get; init; } = null!;
+    public string LastName { get; init; } = null!;
     public int Age { get; init; }
-    public string Address { get; init; }
-    public string Email { get; init; }
-    public string PhoneNumber { get; init; }
+    public string Address { get; init; } = null!;
+    public string Email { get; init; } = null!;
+    public string PhoneNumber { get; init; } = null!;
     public MemberStatus Status { get; init; }
     public bool IsVerified { get; init; }
     public MemberId? VerifiedByAdminId { get; init; }

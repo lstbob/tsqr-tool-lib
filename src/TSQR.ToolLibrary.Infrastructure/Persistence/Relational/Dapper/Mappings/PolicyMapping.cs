@@ -4,11 +4,11 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 
 internal sealed record PolicyRow
 {
-    public PolicyId Id { get; init; }
+    public PolicyId Id { get; init; } = null!;
     public ToolType ToolType { get; init; }
     public int? LocationId { get; init; }
-    public string Name { get; init; }
-    public string Description { get; init; }
+    public string Name { get; init; } = null!;
+    public string Description { get; init; } = null!;
     public decimal LateFeePerDay { get; init; }
     public int MaxLoanDurationDays { get; init; }
     public int MaxRenewalCount { get; init; }
