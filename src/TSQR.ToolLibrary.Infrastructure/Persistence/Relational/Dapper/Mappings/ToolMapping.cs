@@ -4,11 +4,11 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 
 internal sealed record ToolRow
 {
-    public ToolId Id { get; init; }
-    public string Model { get; init; }
-    public string Description { get; init; }
-    public ManufacturerId ManufacturerId { get; init; }
-    public string ManufacturerName { get; init; }
+    public ToolId Id { get; init; } = null!;
+    public string Model { get; init; } = null!;
+    public string Description { get; init; } = null!;
+    public ManufacturerId ManufacturerId { get; init; } = null!;
+    public string ManufacturerName { get; init; } = null!;
     public ToolType ToolType { get; init; }
     public AmortizationRate AmortizationRate { get; init; }
     public string? Metadata { get; init; }
@@ -18,7 +18,7 @@ internal sealed record ToolRow
 
 internal sealed record ScarcityRow
 {
-    public LocationId LocationId { get; init; }
+    public LocationId LocationId { get; init; } = null!;
     public ScarcityLevel ScarcityLevel { get; init; }
 }
 

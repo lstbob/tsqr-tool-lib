@@ -15,6 +15,7 @@ public class SqlRepository<TEntity, TId>(
     public IUnitOfWork UnitOfWork => uow;
     protected ISqlConnection Database => uow.Connection;
     protected ICurrentCommunity CurrentCommunity => currentCommunity;
+    protected ISqlDialect Dialect => dialect;
 
     public virtual Task<TEntity?> GetByIdAsync(
         TId id,

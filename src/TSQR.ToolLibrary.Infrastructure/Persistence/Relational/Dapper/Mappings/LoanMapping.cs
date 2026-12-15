@@ -4,11 +4,11 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 
 internal sealed record LoanRow
 {
-    public LoanId Id { get; init; }
-    public MemberId MemberId { get; init; }
+    public LoanId Id { get; init; } = null!;
+    public MemberId MemberId { get; init; } = null!;
     public DateTime CheckoutDate { get; init; }
     public DateTime DueDate { get; init; }
-    public InventoryItemId ItemId { get; init; }
+    public InventoryItemId ItemId { get; init; } = null!;
     public LoanStatus Status { get; init; }
     public DateTime? ReturnedDate { get; init; }
     public decimal FineAccrued { get; init; }
