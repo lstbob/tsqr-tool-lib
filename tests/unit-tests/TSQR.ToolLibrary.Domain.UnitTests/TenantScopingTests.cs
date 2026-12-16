@@ -448,10 +448,5 @@ public sealed class TenantScopingTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(0m);
     }
 }

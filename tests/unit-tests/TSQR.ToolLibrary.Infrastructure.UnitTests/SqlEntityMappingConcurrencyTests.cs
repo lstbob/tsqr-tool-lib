@@ -7,6 +7,7 @@ public sealed class SqlEntityMappingConcurrencyTests
 {
     private static readonly ISqlEntityMapping[] Mappings =
     [
+        new FineAccountMapping(),
         new InventoryItemMapping(),
         new LoanMapping(),
         new MaintenanceRecordMapping(),
@@ -46,5 +47,24 @@ public sealed class SqlEntityMappingConcurrencyTests
                     StringComparison.Ordinal),
                 $"{mapping.TableName} delete must include the row-version predicate.");
         }
+    }
+
+    [Fact]
+    public void The_fine_account_update_statement_filters_by_the_row_version_and_the_community()
+    {
+        var mapping = new FineAccountMapping();
+
+        Assert.Equal("FineAccounts", mapping.TableName);
+        Assert.Contains("xmin::text::bigint = @RowVersion", mapping.UpdateSql, StringComparison.Ordinal);
+        Assert.Contains("CommunityId = @CommunityId", mapping.UpdateSql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_fine_account_delete_statement_filters_by_the_row_version_and_the_community()
+    {
+        var mapping = new FineAccountMapping();
+
+        Assert.Contains("xmin::text::bigint = @RowVersion", mapping.DeleteSql, StringComparison.Ordinal);
+        Assert.Contains("CommunityId = @CommunityId", mapping.DeleteSql, StringComparison.Ordinal);
     }
 }

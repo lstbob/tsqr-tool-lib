@@ -221,9 +221,29 @@ public sealed class TenantScopedSqlTests
 
         await repository.GetActiveLoansByMemberAsync(new MemberId(1));
         await repository.GetActiveLoanByItemAsync(new InventoryItemId(1));
-        await repository.GetOutstandingFineBalanceAsync(new MemberId(1));
 
-        AssertEveryCallIsScoped(connection, expectedCalls: 3);
+        AssertEveryCallIsScoped(connection, expectedCalls: 2);
+    }
+
+    [Fact]
+    public async Task DapperFineAccountRepository_queries_send_the_community_of_the_caller()
+    {
+        var connection = new RecordingSqlConnection
+        {
+            Row = type => type.Name == "FineAccountRow"
+                ? Build(type, ("Id", 3), ("MemberId", 1), ("CommunityId", 2), ("Currency", "EUR"), ("RowVersion", 1L))
+                : null,
+        };
+        var repository = new DapperFineAccountRepository(
+            uow: new StubSqlUnitOfWork(connection),
+            mapping: new FineAccountMapping(),
+            dialect: new PostgresDialect(),
+            eventCollector: new StubEventCollector(),
+            currentCommunity: new FakeCurrentCommunity(2));
+
+        await repository.GetByMemberAsync(new MemberId(1));
+
+        AssertEveryCallIsScoped(connection, expectedCalls: 2);
     }
 
     [Fact]
