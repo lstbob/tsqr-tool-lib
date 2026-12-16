@@ -7,8 +7,4 @@ public interface ILoanRepository : IRepository<Loan, LoanId>
         CancellationToken cancellationToken = default);
 
     Task<Loan?> GetActiveLoanByItemAsync(InventoryItemId itemId, CancellationToken cancellationToken = default);
-
-    Task<decimal> GetOutstandingFineBalanceAsync(
-        MemberId memberId,
-        CancellationToken cancellationToken = default);
 }

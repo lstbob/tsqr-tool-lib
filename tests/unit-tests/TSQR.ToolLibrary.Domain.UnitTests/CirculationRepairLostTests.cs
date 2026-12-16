@@ -245,11 +245,6 @@ public class CirculationRepairLostTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(activeLoan);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(0m);
     }
 
     private sealed class FakeReservationRepository(IReadOnlyCollection<Reservation> reservations)

@@ -327,6 +327,7 @@ public sealed class TenantScopingTests
         new(
             memberRepository: new StoreRepository<Member, MemberId>(m => m.CommunityId, null, member),
             loanRepository: loans,
+            fineAccountRepository: new FakeFineAccountRepository(),
             inventoryRepository: new StoreRepository<InventoryItem, InventoryItemId>(i => i.CommunityId, null, item),
             toolRepository: new ConstantToolRepository(MakeTool()),
             policyRepository: new ConstantPolicyRepository(MakePolicy()),
@@ -448,10 +449,5 @@ public sealed class TenantScopingTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(0m);
     }
 }

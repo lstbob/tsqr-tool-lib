@@ -109,6 +109,7 @@ public class OwnershipAuthorizationTests
         var handler = new LoanToolCommandHandler(
             new NoopMemberRepository(),
             new NoopLoanRepository(),
+            new FakeFineAccountRepository(),
             new NoopInventoryRepository(),
             new NoopToolRepository(),
             new NoopPolicyRepository(),
@@ -352,11 +353,6 @@ public class OwnershipAuthorizationTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(0m);
     }
 
     private sealed class NoopUnitOfWork : IUnitOfWork

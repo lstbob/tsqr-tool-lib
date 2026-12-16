@@ -27,15 +27,4 @@ public class InMemoryLoanRepository
 
         return Task.FromResult(loan);
     }
-
-    public Task<decimal> GetOutstandingFineBalanceAsync(
-        MemberId memberId,
-        CancellationToken cancellationToken = default)
-    {
-        var balance = GetAll()
-            .Where(loan => loan.MemberId.Equals(memberId))
-            .Sum(loan => loan.FineAccrued);
-
-        return Task.FromResult(balance);
-    }
 }

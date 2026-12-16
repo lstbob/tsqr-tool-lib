@@ -3,6 +3,7 @@ using TSQR.Common.Errors;
 using TSQR.Common.Events;
 using TSQR.ToolLibrary.Application;
 using TSQR.ToolLibrary.Application.Loan.Commands;
+using TSQR.ToolLibrary.Domain.Aggregates.FineAccountAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.LocationAggregate;
@@ -86,10 +87,10 @@ public class LoanToolCommandHandlerTests
     [Fact]
     public async Task LoanTool_MemberExceedsFineLimit_ReturnsDomainError()
     {
-        var loanRepository = new FakeLoanRepository(
-            outstandingFineBalance: Member.MaxOutstandingFineBalance + 0.01m);
+        var loanRepository = new FakeLoanRepository();
+        var fines = new FakeFineAccountRepository(AccountWithBalance(Member.MaxOutstandingFineBalance + 0.01m));
         var uow = new NoopUnitOfWork();
-        var handler = CreateHandler(loanRepository, uow, MakeItem(), MakeTool(), MakePolicy());
+        var handler = CreateHandler(loanRepository, uow, MakeItem(), MakeTool(), MakePolicy(), fineAccounts: fines);
 
         var result = await handler.ExecuteAsync(
             new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
@@ -100,6 +101,88 @@ public class LoanToolCommandHandlerTests
         Assert.Equal("outstandingFineBalance", error.Code);
         Assert.Empty(loanRepository.AddedLoans);
         Assert.Equal(0, uow.SaveChangesAsyncCallCount);
+    }
+
+    [Fact]
+    public async Task LoanTool_MemberAboveTheFineLimit_IsRejectedWithOutstandingFineBalance()
+    {
+        var loanRepository = new FakeLoanRepository();
+        var fines = new FakeFineAccountRepository(AccountWithBalance(60m));
+        var handler = CreateHandler(loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy(), fineAccounts: fines);
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.Equal("outstandingFineBalance", Assert.IsType<DomainError>(result.Error).Code);
+        Assert.Empty(loanRepository.AddedLoans);
+    }
+
+    [Fact]
+    public async Task LoanTool_MemberAtTheFineLimit_CanBorrow()
+    {
+        var loanRepository = new FakeLoanRepository();
+        var fines = new FakeFineAccountRepository(AccountWithBalance(50m));
+        var handler = CreateHandler(loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy(), fineAccounts: fines);
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(loanRepository.AddedLoans);
+    }
+
+    [Fact]
+    public async Task LoanTool_MemberWhoPaysTheBalance_CanBorrowAgain()
+    {
+        var account = AccountWithBalance(60m);
+        var loanRepository = new FakeLoanRepository();
+        var handler = CreateHandler(
+            loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy(),
+            fineAccounts: new FakeFineAccountRepository(account));
+        Assert.True(account.Pay(Money.Create(60m, "EUR").Value, new MemberId(99), DateTime.UtcNow).IsSuccess);
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(loanRepository.AddedLoans);
+    }
+
+    [Fact]
+    public async Task LoanTool_MemberWhoGetsAWaiverDownToTheLimit_CanBorrowAgain()
+    {
+        var account = AccountWithBalance(60m);
+        var loanRepository = new FakeLoanRepository();
+        var handler = CreateHandler(
+            loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy(),
+            fineAccounts: new FakeFineAccountRepository(account));
+        Assert.True(account.Waive(Money.Create(10m, "EUR").Value, "First late return", new MemberId(99), DateTime.UtcNow).IsSuccess);
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(loanRepository.AddedLoans);
+    }
+
+    [Fact]
+    public async Task LoanTool_MemberWithoutAFineAccount_CanBorrow()
+    {
+        var loanRepository = new FakeLoanRepository();
+        var handler = CreateHandler(
+            loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy(),
+            fineAccounts: new FakeFineAccountRepository());
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(loanRepository.AddedLoans);
     }
 
     [Fact]
@@ -154,7 +237,8 @@ public class LoanToolCommandHandlerTests
         InventoryItem item,
         Tool tool,
         Policy policy,
-        Member? member = null)
+        Member? member = null,
+        FakeFineAccountRepository? fineAccounts = null)
     {
         var orchestrator = new DomainEventOrchestrator(
             uow,
@@ -165,12 +249,20 @@ public class LoanToolCommandHandlerTests
         return new LoanToolCommandHandler(
             new FakeMemberRepository(member ?? MakeMember()),
             loanRepository,
+            fineAccounts ?? new FakeFineAccountRepository(),
             new FakeInventoryRepository(item),
             new FakeToolRepository(tool),
             new FakePolicyRepository(policy),
             new FakeReservationRepository(),
             new FakeCurrentCommunity(1),
             orchestrator);
+    }
+
+    private static FineAccount AccountWithBalance(decimal balance)
+    {
+        var account = FineAccount.Create(BorrowerId, 1, "EUR").Value;
+        Assert.True(account.Accrue(new LoanId(500), Money.Create(balance, "EUR").Value, DateTime.UtcNow).IsSuccess);
+        return account;
     }
 
     private static Member MakeMember(MemberStatus status = MemberStatus.Active) =>
@@ -260,9 +352,7 @@ public class LoanToolCommandHandlerTests
         public void Delete(Member entity) { }
     }
 
-    private sealed class FakeLoanRepository(
-        IReadOnlyCollection<Loan>? activeLoans = null,
-        decimal outstandingFineBalance = 0m)
+    private sealed class FakeLoanRepository(IReadOnlyCollection<Loan>? activeLoans = null)
         : ILoanRepository
     {
         public List<Loan> AddedLoans { get; } = [];
@@ -291,11 +381,6 @@ public class LoanToolCommandHandlerTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(outstandingFineBalance);
     }
 
     private sealed class FakeInventoryRepository(InventoryItem? item)

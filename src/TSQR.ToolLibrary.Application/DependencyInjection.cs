@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using TSQR.ToolLibrary.Application.Events;
+using TSQR.ToolLibrary.Application.Fines.Commands;
 using TSQR.ToolLibrary.Application.Inventory.Commands;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.Application.Member.Commands;
@@ -60,6 +61,13 @@ public static class DependencyInjection
         return services;
     }
 
+    public static IServiceCollection AddFineFeatures(this IServiceCollection services)
+    {
+        services.AddScoped<IInteractor<PayFineCommand, Result>, PayFineCommandHandler>();
+        services.AddScoped<IInteractor<WaiveFineCommand, Result>, WaiveFineCommandHandler>();
+        return services;
+    }
+
     public static IServiceCollection AddDomainEventFeatures(this IServiceCollection services)
     {
         services.AddScoped<DomainEventOrchestrator>();
@@ -80,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, ItemLoanedDomainEventHandler>();
         services.AddScoped<IDomainEventHandler<ReservationCompletedEvent>, ReservationCompletedEventHandler>();
         services.AddScoped<IDomainEventHandler<LoanOverdueDomainEvent>, DomainEventAuditHandler<LoanOverdueDomainEvent>>();
+        services.AddScoped<IDomainEventHandler<LoanOverdueDomainEvent>, LoanOverdueFineAccrualHandler>();
         services.AddScoped<IDomainEventHandler<ReservationConfirmedEvent>, DomainEventAuditHandler<ReservationConfirmedEvent>>();
         services.AddScoped<IDomainEventHandler<ToolRepairedEvent>, DomainEventAuditHandler<ToolRepairedEvent>>();
         services.AddScoped<IDomainEventHandler<MemberVerifiedEvent>, DomainEventAuditHandler<MemberVerifiedEvent>>();
@@ -93,6 +102,7 @@ public static class DependencyInjection
         services.AddReservationFeatures();
         services.AddLoanFeatures();
         services.AddInventoryFeatures();
+        services.AddFineFeatures();
         services.AddDomainEventFeatures();
         return services;
     }
