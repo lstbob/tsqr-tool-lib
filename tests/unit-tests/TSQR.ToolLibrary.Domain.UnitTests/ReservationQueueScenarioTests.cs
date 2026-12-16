@@ -338,7 +338,7 @@ public class ReservationQueueScenarioTests
             "Default", lateFeePerDay: 1m, maxLoanDurationDays: 7, maxRenewalCount: 2,
             maxLoanReservationDays: 14).Value;
         return new LoanToolCommandHandler(
-            new FakeRepository<Member, MemberId>(member), loans,
+            new FakeRepository<Member, MemberId>(member), loans, new FakeFineAccountRepository(),
             new FakeRepository<InventoryItem, InventoryItemId>(MakeItem(ItemStatus.Reserved)),
             new FakeToolRepository(tool), new FakePolicyRepository(policy), reservations,
             new FakeCurrentCommunity(1), Orchestrator());
@@ -415,9 +415,6 @@ public class ReservationQueueScenarioTests
         public Task<Loan?> GetActiveLoanByItemAsync(
             InventoryItemId itemId, CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId, CancellationToken cancellationToken = default) => Task.FromResult(0m);
     }
 
     private sealed class FakeToolRepository(Tool tool) : FakeRepository<Tool, ToolId>(tool), IToolRepository;

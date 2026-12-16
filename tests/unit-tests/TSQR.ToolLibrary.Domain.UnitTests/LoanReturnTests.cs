@@ -158,6 +158,7 @@ public class LoanReturnTests
         var handler = new LoanToolCommandHandler(
             new FakeMemberRepository(MakeMember()),
             loans,
+            new FakeFineAccountRepository(),
             new FakeInventoryRepository(MakeItem()),
             new FakeToolRepository(MakeTool()),
             new FakePolicyRepository(MakePolicy()),
@@ -318,10 +319,6 @@ public class LoanReturnTests
         public Task<Loan?> GetActiveLoanByItemAsync(
             InventoryItemId itemId, CancellationToken cancellationToken = default) =>
             Task.FromResult(loan is not null && loan.Status == LoanStatus.Active && loan.ItemId == itemId ? loan : null);
-
-        public Task<decimal> GetOutstandingFineBalanceAsync(
-            MemberId memberId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(0m);
     }
 
     private sealed class FakeReservationRepository(params Reservation[] reservations) : IReservationRepository

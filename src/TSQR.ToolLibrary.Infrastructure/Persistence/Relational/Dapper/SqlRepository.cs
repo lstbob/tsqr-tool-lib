@@ -1,3 +1,5 @@
+using Npgsql;
+using TSQR.ToolLibrary.Domain.Aggregates.FineAccountAggregate;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 
 namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper;
@@ -32,9 +34,19 @@ public class SqlRepository<TEntity, TId>(
     {
         var db = uow.Connection;
         var sql = mapping.InsertSql + dialect.SelectInsertedIdSuffix;
-        var databaseId = await db.ExecuteScalarAsync<object>(
-            sql,
-            mapping.ToInsertParameters(entity));
+        object? databaseId;
+        try
+        {
+            databaseId = await db.ExecuteScalarAsync<object>(
+                sql,
+                mapping.ToInsertParameters(entity));
+        }
+        catch (PostgresException ex)
+            when (entity is FineAccount
+                && ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            throw new ConcurrencyConflictException(mapping.TableName);
+        }
 
         if (databaseId is null)
         {

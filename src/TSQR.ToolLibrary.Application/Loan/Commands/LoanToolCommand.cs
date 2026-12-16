@@ -16,6 +16,7 @@ public record LoanToolCommand(
 public class LoanToolCommandHandler(
     IRepository<MemberAgg, MemberId> memberRepository,
     ILoanRepository loanRepository,
+    IFineAccountRepository fineAccountRepository,
     IRepository<InventoryItem, InventoryItemId> inventoryRepository,
     IToolRepository toolRepository,
     IPolicyRepository policyRepository,
@@ -41,9 +42,8 @@ public class LoanToolCommandHandler(
         var activeLoans = await loanRepository.GetActiveLoansByMemberAsync(
             command.MemberId,
             cancellationToken);
-        var outstandingFineBalance = await loanRepository.GetOutstandingFineBalanceAsync(
-            command.MemberId,
-            cancellationToken);
+        var fineAccount = await fineAccountRepository.GetByMemberAsync(command.MemberId, cancellationToken);
+        var outstandingFineBalance = fineAccount?.Balance.Amount ?? 0m;
         var activeOverdueLoanCount = activeLoans.Count(
             loan => loan.Status == LoanStatus.Active && loan.DueDate < DateTime.UtcNow);
 
