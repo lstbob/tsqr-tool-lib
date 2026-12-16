@@ -79,12 +79,13 @@ public class LoanOverdueFineAccrualHandlerTests
     [Fact]
     public async Task A_late_return_accrues_the_fine_on_the_fine_account()
     {
+        var returnEvent = new ToolReturnedEvent(Item, Holder, Condition.Good);
+        var returnedAt = returnEvent.OccurredOn;
         var loan = Loan.Rehydrate(
-            new LoanId(10), Holder, Now.AddDays(-10), Now.AddDays(-3), Item, LoanStatus.Active,
+            new LoanId(10), Holder, returnedAt.AddDays(-10), returnedAt.AddDays(-3), Item, LoanStatus.Active,
             returnedDate: null, fineAccrued: 0m, lateFeePerDay: 2.50m, renewalCount: 0, communityId: 1);
         var loans = new ReturnLoanRepository(loan);
         var returned = new ToolReturnedEventHandler(loans, new NoReservations());
-        var returnEvent = new ToolReturnedEvent(Item, Holder, Condition.Good);
         var accounts = new FakeFineAccountRepository(FineAccount.Create(Holder, 1, "EUR").Value);
 
         await returned.HandleAsync(returnEvent, CancellationToken.None);
@@ -102,12 +103,14 @@ public class LoanOverdueFineAccrualHandlerTests
     [Fact]
     public async Task A_return_before_the_due_date_records_no_fine_entry()
     {
+        var returnEvent = new ToolReturnedEvent(Item, Holder, Condition.Good);
+        var returnedAt = returnEvent.OccurredOn;
         var loan = Loan.Rehydrate(
-            new LoanId(10), Holder, Now.AddDays(-1), Now.AddDays(3), Item, LoanStatus.Active,
+            new LoanId(10), Holder, returnedAt.AddDays(-1), returnedAt.AddDays(3), Item, LoanStatus.Active,
             returnedDate: null, fineAccrued: 0m, lateFeePerDay: 2.50m, renewalCount: 0, communityId: 1);
         var returned = new ToolReturnedEventHandler(new ReturnLoanRepository(loan), new NoReservations());
 
-        await returned.HandleAsync(new ToolReturnedEvent(Item, Holder, Condition.Good), CancellationToken.None);
+        await returned.HandleAsync(returnEvent, CancellationToken.None);
 
         Assert.Empty(loan.DomainEvents);
     }

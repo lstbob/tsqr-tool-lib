@@ -45,19 +45,6 @@ public sealed class DapperLoanRepository(
         return row is null ? null : ToLoan(row);
     }
 
-    public Task<decimal> GetOutstandingFineBalanceAsync(
-        MemberId memberId,
-        CancellationToken cancellationToken = default)
-    {
-        // Payment/waiver tracking is not modelled yet, so every accrued fine is
-        // treated as outstanding until that capability is added.
-        return Database.ExecuteScalarAsync<decimal>(
-            @"SELECT COALESCE(SUM(FineAccrued), 0)
-              FROM Loans
-              WHERE MemberId = @MemberId AND FineAccrued > 0 AND CommunityId = @CommunityId",
-            new { MemberId = memberId.Value, CommunityId = CurrentCommunity.CommunityId.Value });
-    }
-
     private static Loan ToLoan(LoanRow row)
     {
         var loan = Loan.Rehydrate(

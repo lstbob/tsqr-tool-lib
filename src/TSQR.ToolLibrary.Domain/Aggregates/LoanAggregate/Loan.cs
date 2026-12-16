@@ -208,7 +208,7 @@ public class Loan : Entity<LoanId>, IAggregateRoot
             ReturnedDate = expectedEndDate;
             TimeSpan overdueTime = expectedEndDate - DueDate;
             FineAccrued = CalculateFine(expectedEndDate);
-            AddDomainEvent(new LoanOverdueDomainEvent(Id, ItemId, overdueTime));
+            AddDomainEvent(new LoanOverdueDomainEvent(Id, ItemId, overdueTime, MemberId, FineAccrued, CommunityId));
         }
         else
         {
@@ -230,6 +230,8 @@ public class Loan : Entity<LoanId>, IAggregateRoot
 
         Status = LoanStatus.NotReturned;
         FineAccrued = CalculateFine(markedAt);
+        if (FineAccrued > 0)
+            AddDomainEvent(new LoanOverdueDomainEvent(Id, ItemId, markedAt - DueDate, MemberId, FineAccrued, CommunityId));
 
         return Result.Success();
     }
@@ -245,7 +247,11 @@ public class Loan : Entity<LoanId>, IAggregateRoot
 
         Status = LoanStatus.Lost;
         if (lostAt > DueDate)
+        {
             FineAccrued = CalculateFine(lostAt);
+            if (FineAccrued > 0)
+                AddDomainEvent(new LoanOverdueDomainEvent(Id, ItemId, lostAt - DueDate, MemberId, FineAccrued, CommunityId));
+        }
 
         return Result.Success();
     }

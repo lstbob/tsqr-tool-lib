@@ -226,11 +226,7 @@ public class Member : Entity<MemberId>, IAggregateRoot
         return Result.Success();
     }
 
-    /// <summary>
-    /// Maximum accrued fine balance a member may carry and still borrow.
-    /// Payment/waiver tracking does not exist yet, so this is an interim
-    /// policy threshold until fines can be settled explicitly.
-    /// </summary>
+    /// <summary>Maximum fine balance a member may owe and still borrow.</summary>
     public const decimal MaxOutstandingFineBalance = 50m;
 
     public bool IsEligibleToBorrow()

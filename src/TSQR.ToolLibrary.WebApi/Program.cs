@@ -51,6 +51,7 @@ builder.Services.AddSingleton<ISqlEntityMapping<Reservation, ReservationId>, Res
 builder.Services.AddSingleton<ISqlEntityMapping<Tool, ToolId>, ToolMapping>();
 builder.Services.AddSingleton<ISqlEntityMapping<Loan, LoanId>, LoanMapping>();
 builder.Services.AddSingleton<ISqlEntityMapping<Policy, PolicyId>, PolicyMapping>();
+builder.Services.AddSingleton<ISqlEntityMapping<FineAccount, FineAccountId>, FineAccountMapping>();
 
 builder.Services.AddScoped<
     IRepository<InventoryItem, InventoryItemId>,
@@ -59,6 +60,8 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IRepository<Member, MemberId>, SqlRepository<Member, MemberId>>();
 builder.Services.AddScoped<ILoanRepository, DapperLoanRepository>();
 builder.Services.AddScoped<IRepository<Loan, LoanId>>(sp => sp.GetRequiredService<ILoanRepository>());
+builder.Services.AddScoped<IFineAccountRepository, DapperFineAccountRepository>();
+builder.Services.AddScoped<IRepository<FineAccount, FineAccountId>>(sp => sp.GetRequiredService<IFineAccountRepository>());
 builder.Services.AddScoped<
     IRepository<Reservation, ReservationId>,
     SqlRepository<Reservation, ReservationId>
@@ -102,6 +105,7 @@ builder.Services.AddScoped<
     >();
 builder.Services.AddScoped<IInteractor<GetMembersQuery, PagedResult<MemberListItem>>, GetMembersHandler>();
 builder.Services.AddScoped<IInteractor<GetMemberByIdQuery, MemberDetail?>, GetMemberByIdHandler>();
+builder.Services.AddScoped<IInteractor<GetFineBalanceQuery, FineBalance?>, GetFineBalanceHandler>();
 builder.Services.AddScoped<IInteractor<GetReservationsQuery, PagedResult<ReservationListItem>>, GetReservationsHandler>();
 builder.Services.AddScoped<IInteractor<GetReservationByIdQuery, ReservationListItem?>, GetReservationByIdHandler>();
 builder.Services.AddScoped<IInteractor<GetInventoryQuery, PagedResult<InventoryListItem>>, GetInventoryHandler>();
