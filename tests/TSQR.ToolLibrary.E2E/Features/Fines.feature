@@ -13,21 +13,21 @@ Feature: Fine payments and waivers
 
   @api @REQ-13
   Scenario: A member reads their own fine balance
-    Given I am signed in as member 1 without the loans.manage permission
-    When I send a GET request to "/api/members/1/fines"
+    Given I am signed in as member 102 without the loans.manage permission
+    When I send a GET request to "/api/members/102/fines"
     Then the response status is 200
     And the response JSON "currency" is "EUR"
 
   @api @REQ-14
   Scenario: A member cannot read the fines of another member
-    Given I am signed in as member 1 without the loans.manage permission
-    When I send a GET request to "/api/members/2/fines"
+    Given I am signed in as member 102 without the loans.manage permission
+    When I send a GET request to "/api/members/101/fines"
     Then the response status is 403
 
   @api @REQ-10
   Scenario: A member without loans.manage cannot record a payment
-    Given I am signed in as member 1 without the loans.manage permission
-    When I send a POST request to "/api/members/1/fines/pay" with body:
+    Given I am signed in as member 102 without the loans.manage permission
+    When I send a POST request to "/api/members/102/fines/pay" with body:
       """
       { "amount": 1.00 }
       """
@@ -35,8 +35,8 @@ Feature: Fine payments and waivers
 
   @api @REQ-10
   Scenario: A member without loans.manage cannot record a waiver
-    Given I am signed in as member 1 without the loans.manage permission
-    When I send a POST request to "/api/members/1/fines/waive" with body:
+    Given I am signed in as member 102 without the loans.manage permission
+    When I send a POST request to "/api/members/102/fines/waive" with body:
       """
       { "amount": 1.00, "reason": "Goodwill" }
       """
