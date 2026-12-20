@@ -210,7 +210,8 @@ public class ReservationExpiryProcessManagerTests
 
         public Task RunAsync() =>
             new ReservationExpiryProcessManager(
-                provider.GetRequiredService<IServiceScopeFactory>(), time, Lock, Queries, Logger)
+                provider.GetRequiredService<IServiceScopeFactory>(), time, Lock, Queries, new NoReminders(),
+                new ReminderSchedule(TimeSpan.FromDays(1)), Logger)
                 .RunOnceAsync(CancellationToken.None);
 
         public static Reservation Make(
@@ -363,6 +364,17 @@ public class ReservationExpiryProcessManagerTests
                 .ToList();
             return Task.FromResult(due);
         }
+    }
+
+    private sealed class NoReminders : IDueReminderQueries
+    {
+        public Task<IReadOnlyCollection<DuePickupReminder>> GetPickupRemindersDueAsync(
+            DateTime now, DateTime until, int batchSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyCollection<DuePickupReminder>>([]);
+
+        public Task<IReadOnlyCollection<DueReturnReminder>> GetReturnRemindersDueAsync(
+            DateTime now, DateTime until, int batchSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyCollection<DueReturnReminder>>([]);
     }
 
     private sealed class FakeLock : IReservationExpiryLock

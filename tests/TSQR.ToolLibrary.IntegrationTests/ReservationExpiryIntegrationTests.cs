@@ -1,7 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using TSQR.Common.DomainKernel;
+using TSQR.ToolLibrary.Domain;
 using TSQR.ToolLibrary.Application.Reservation.Expiry;
+using TSQR.ToolLibrary.Application.Security;
+using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
+using TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Repositories;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Postgres;
@@ -94,12 +99,131 @@ public sealed class ReservationExpiryIntegrationTests(ToolLibraryApiFixture fixt
         Assert.Equal(before, await RowVersionsAsync(first, second, itemId));
     }
 
+    [Fact]
+    public async Task Reminder_queries_return_only_open_unreminded_rows_inside_the_window_across_communities()
+    {
+        var (_, item1, _) = await CreateAvailableItemAsync(communityId: 1);
+        var (_, item2, _) = await CreateAvailableItemAsync(communityId: 2);
+        var now = Truncated(DateTime.UtcNow);
+        var until = now.AddDays(1);
+        var pending = await InsertReservationAsync(item1, Pending, 1, now.AddHours(5), 1);
+        var confirmed = await InsertReservationAsync(item2, Confirmed, 1, until, 2);
+        var atNow = await InsertReservationAsync(item1, Pending, 2, now, 1);
+        var beyond = await InsertReservationAsync(item2, Pending, 2, until.AddSeconds(1), 2);
+        var active = await InsertReservationAsync(item1, Active, 3, now.AddHours(5), 1);
+        var cancelled = await InsertReservationAsync(item2, Cancelled, 3, now.AddHours(5), 2);
+        var reminded = await InsertReservationAsync(item1, Pending, 4, now.AddHours(5), 1);
+        await Database.ExecuteAsync(
+            "UPDATE Reservations SET PickupReminderSentAt = @at WHERE Id = @id", ("at", now), ("id", reminded));
+
+        var loanItem1 = await InsertLoanAsync(item1, 1, 1, now.AddHours(5));
+        var loanItem2 = await InsertLoanAsync(item2, 1, 2, until);
+        var loanAtNow = await InsertLoanAsync(item1, 1, 1, now);
+        var loanBeyond = await InsertLoanAsync(item2, 1, 2, until.AddSeconds(1));
+        var loanReturned = await InsertLoanAsync(item1, 2, 1, now.AddHours(5));
+        var loanReminded = await InsertLoanAsync(item2, 1, 2, now.AddHours(5));
+        await Database.ExecuteAsync(
+            "UPDATE Loans SET ReturnReminderSentAt = @at WHERE Id = @id", ("at", now), ("id", loanReminded));
+
+        var queries = new DueReminderQueries(Connections);
+        var pickups = (await queries.GetPickupRemindersDueAsync(now, until, 100_000, CancellationToken.None))
+            .ToDictionary(d => d.ReservationId.Value, d => d.CommunityId.Value);
+        var returns = (await queries.GetReturnRemindersDueAsync(now, until, 100_000, CancellationToken.None))
+            .ToDictionary(d => d.LoanId.Value, d => d.CommunityId.Value);
+
+        Assert.Equal(1, pickups[pending]);
+        Assert.Equal(2, pickups[confirmed]);
+        foreach (var excluded in new[] { atNow, beyond, active, cancelled, reminded })
+            Assert.DoesNotContain(excluded, pickups.Keys);
+        Assert.Equal(1, returns[loanItem1]);
+        Assert.Equal(2, returns[loanItem2]);
+        foreach (var excluded in new[] { loanAtNow, loanBeyond, loanReturned, loanReminded })
+            Assert.DoesNotContain(excluded, returns.Keys);
+    }
+
+    [Fact]
+    public async Task Process_manager_records_the_reminder_times_and_a_second_run_changes_nothing()
+    {
+        var (_, item1, _) = await CreateAvailableItemAsync(communityId: 1);
+        var (_, item2, _) = await CreateAvailableItemAsync(communityId: 2);
+        var now = Truncated(DateTime.UtcNow);
+        var reservation = await InsertReservationAsync(item1, Pending, 1, now.AddHours(5), 1);
+        var loan = await InsertLoanAsync(item2, 1, 2, now.AddHours(6));
+
+        await NewProcessManager(now).RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(now, await Database.ScalarAsync<DateTime>(
+            "SELECT PickupReminderSentAt FROM Reservations WHERE Id = @id", ("id", reservation)));
+        Assert.Equal(now, await Database.ScalarAsync<DateTime>(
+            "SELECT ReturnReminderSentAt FROM Loans WHERE Id = @id", ("id", loan)));
+        var before = await ReminderVersionsAsync(reservation, loan);
+
+        await NewProcessManager(now.AddHours(1)).RunOnceAsync(CancellationToken.None);
+
+        Assert.Equal(before, await ReminderVersionsAsync(reservation, loan));
+        Assert.Equal(now, await Database.ScalarAsync<DateTime>(
+            "SELECT PickupReminderSentAt FROM Reservations WHERE Id = @id", ("id", reservation)));
+    }
+
+    [Fact]
+    public async Task Reminder_sent_times_survive_loading_through_the_repositories_and_saving_again()
+    {
+        var (_, item1, _) = await CreateAvailableItemAsync(communityId: 1);
+        var (_, item2, _) = await CreateAvailableItemAsync(communityId: 1);
+        var now = Truncated(DateTime.UtcNow);
+        var reservation = await InsertReservationAsync(item1, Pending, 1, now.AddHours(5), 1);
+        var loan = await InsertLoanAsync(item2, 1, 1, now.AddHours(6));
+        await NewProcessManager(now).RunOnceAsync(CancellationToken.None);
+
+        using (var scope = Factory.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<BackgroundCommunityScope>().Enter(CommunityId.Create(1).Value);
+            var reservations = scope.ServiceProvider.GetRequiredService<IReservationRepository>();
+            var loans = scope.ServiceProvider.GetRequiredService<ILoanRepository>();
+            var loadedReservation = Assert.Single(await reservations.GetByItemIdAsync(new(item1)));
+            var loadedLoan = await loans.GetActiveLoanByItemAsync(new(item2));
+            Assert.NotNull(loadedLoan);
+            Assert.Equal(now, loadedReservation.PickupReminderSentAt);
+            Assert.Equal(now, loadedLoan.ReturnReminderSentAt);
+
+            reservations.Update(loadedReservation);
+            loans.Update(loadedLoan);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        }
+
+        Assert.Equal(now, await Database.ScalarAsync<DateTime>(
+            "SELECT PickupReminderSentAt FROM Reservations WHERE Id = @id", ("id", reservation)));
+        Assert.Equal(now, await Database.ScalarAsync<DateTime>(
+            "SELECT ReturnReminderSentAt FROM Loans WHERE Id = @id", ("id", loan)));
+    }
+
+    private static DateTime Truncated(DateTime value) =>
+        new(value.Ticks - value.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+
+    private async Task<string> ReminderVersionsAsync(int reservation, int loan) =>
+        string.Join(
+            "|",
+            await Database.ScalarAsync<string>("SELECT xmin::text FROM Reservations WHERE Id = @id", ("id", reservation)),
+            await Database.ScalarAsync<string>("SELECT xmin::text FROM Loans WHERE Id = @id", ("id", loan)));
+
+    private async Task<int> InsertLoanAsync(int itemId, int status, int communityId, DateTime due) =>
+        await Database.ScalarAsync<int>(
+            @"INSERT INTO Loans (MemberId, CheckoutDate, DueDate, ItemId, Status, CommunityId)
+              VALUES (1, @checkout, @due, @itemId, @status, @communityId) RETURNING Id",
+            ("checkout", due.AddDays(-7)),
+            ("due", due),
+            ("itemId", itemId),
+            ("status", status),
+            ("communityId", communityId));
+
     private ReservationExpiryProcessManager NewProcessManager(DateTime now) =>
         new(
             Factory.Services.GetRequiredService<IServiceScopeFactory>(),
             new FakeTimeProvider(new DateTimeOffset(DateTime.SpecifyKind(now, DateTimeKind.Utc))),
             new PostgresAdvisoryLock(Connections),
             new ExpiredReservationQueries(Connections),
+            new DueReminderQueries(Connections),
+            new ReminderSchedule(TimeSpan.FromDays(1)),
             NullLogger<ReservationExpiryProcessManager>.Instance);
 
     private async Task<int> StatusOf(int reservationId) =>
