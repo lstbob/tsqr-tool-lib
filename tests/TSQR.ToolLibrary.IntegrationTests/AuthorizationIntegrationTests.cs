@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using TSQR.Common.Authorization;
 using TSQR.ToolLibrary.IntegrationTests.Support;
 
 namespace TSQR.ToolLibrary.IntegrationTests;
@@ -23,21 +24,83 @@ public sealed class AuthorizationIntegrationTests(ToolLibraryApiFixture fixture)
     }
 
     [Fact]
-    public async Task Loan_for_other_member_without_members_manage_returns_403()
+    public async Task Loan_without_tools_borrow_returns_403()
     {
         var (_, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
-        await LinkMemberAsync(subject, 2);
-        using var client = ClientFor(subject, "tools.operate");
+        await LinkMemberAsync(subject, 1);
+        using var client = ClientFor(subject, Permissions.ToolsOperate, Permissions.ReservationsSelfService);
 
         var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        var loans = await Database.ScalarAsync<long>(
-            "SELECT count(*) FROM Loans WHERE ItemId = @itemId",
-            ("itemId", itemId));
-        Assert.Equal(0, loans);
+        await AssertNoLoanAsync(itemId);
     }
+
+    [Fact]
+    public async Task Loan_for_self_with_only_tools_borrow_returns_200()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 2);
+        using var client = ClientFor(subject, Permissions.ToolsBorrow);
+
+        var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 2 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await Database.ScalarAsync<long>(
+            "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 2 AND Status = 1",
+            ("itemId", itemId)));
+    }
+
+    [Fact]
+    public async Task Loan_for_other_member_with_only_tools_borrow_returns_403()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 2);
+        using var client = ClientFor(subject, Permissions.ToolsBorrow);
+
+        var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await AssertNoLoanAsync(itemId);
+    }
+
+    [Fact]
+    public async Task Loan_for_other_member_with_tools_borrow_and_tools_operate_returns_200()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 2);
+        using var client = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate);
+
+        var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, await Database.ScalarAsync<long>(
+            "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 1 AND Status = 1",
+            ("itemId", itemId)));
+    }
+
+    [Fact]
+    public async Task Loan_for_other_member_with_members_manage_but_no_tools_operate_returns_403()
+    {
+        var (_, itemId, _) = await CreateAvailableItemAsync();
+        var subject = Guid.NewGuid();
+        await LinkMemberAsync(subject, 2);
+        using var client = ClientFor(subject, Permissions.ToolsBorrow, Permissions.MembersManage);
+
+        var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await AssertNoLoanAsync(itemId);
+    }
+
+    private async Task AssertNoLoanAsync(int itemId) =>
+        Assert.Equal(0, await Database.ScalarAsync<long>(
+            "SELECT count(*) FROM Loans WHERE ItemId = @itemId",
+            ("itemId", itemId)));
 
     [Theory]
     [InlineData("no-token")]

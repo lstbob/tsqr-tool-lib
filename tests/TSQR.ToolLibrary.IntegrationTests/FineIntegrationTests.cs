@@ -51,7 +51,7 @@ public sealed class FineIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var memberId = await CreateLinkedMemberAsync(subject);
         await SeedAccruedAsync(memberId, 60.00m);
         var (_, itemId, _) = await CreateAvailableItemAsync();
-        using var borrower = ClientFor(subject, "tools.operate");
+        using var borrower = ClientFor(subject, Permissions.ToolsBorrow);
         using var staff = ClientFor(Guid.NewGuid(), Permissions.LoansManage);
 
         var blocked = await borrower.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = memberId });
