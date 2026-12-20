@@ -163,17 +163,18 @@ public sealed class ToolsCommandController(
     }
 
     [HttpPost("loan")]
-    [Authorize(Policy = Permissions.ToolsOperate)]
+    [Authorize(Policy = Permissions.ToolsBorrow)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult> Loan(LoanToolRequest request, CancellationToken ct)
     {
         var command = new LoanToolCommand(
             new InventoryItemId(request.ItemId),
             new MemberId(request.MemberId),
             ActorMemberId: await _currentMember.GetMemberIdAsync(ct),
-            CanLoanForOthers: _currentUser.HasPermission(Permissions.MembersManage)
+            CanLoanForOthers: _currentUser.HasPermission(Permissions.ToolsOperate)
         );
 
         var result = await _loanTool.ExecuteAsync(command, ct);
