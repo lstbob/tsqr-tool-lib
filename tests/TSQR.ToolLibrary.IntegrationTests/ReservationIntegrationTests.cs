@@ -35,7 +35,7 @@ public sealed class ReservationIntegrationTests(ToolLibraryApiFixture fixture) :
         var subject2 = Guid.NewGuid();
         await LinkMemberAsync(subject1, 1);
         await LinkMemberAsync(subject2, 2);
-        using var client = ClientFor(subject1, "tools.operate", Permissions.ReservationsSelfService, Permissions.ReservationsComplete);
+        using var client = ClientFor(subject1, Permissions.ToolsBorrow, Permissions.ToolsOperate, Permissions.ReservationsSelfService, Permissions.ReservationsComplete);
         using var client2 = ClientFor(subject2, Permissions.ReservationsSelfService);
 
         var first = await client.PostAsJsonAsync(

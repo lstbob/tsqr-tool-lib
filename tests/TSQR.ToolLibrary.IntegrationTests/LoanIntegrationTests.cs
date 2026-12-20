@@ -14,7 +14,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var (_, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
         await LinkMemberAsync(subject, 1);
-        using var client = ClientFor(subject, "tools.operate");
+        using var client = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate);
 
         var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
 
@@ -31,7 +31,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var (_, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
         await LinkMemberAsync(subject, 1);
-        using var client = ClientFor(subject, "tools.operate");
+        using var client = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate);
 
         var first = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -56,7 +56,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var (_, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
         await LinkMemberAsync(subject, 1);
-        using var client = ClientFor(subject, "tools.operate", Permissions.LoansManage);
+        using var client = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate, Permissions.LoansManage);
 
         var loaned = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
         Assert.Equal(HttpStatusCode.OK, loaned.StatusCode);
@@ -79,7 +79,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var (toolId, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
         await LinkMemberAsync(subject, 1);
-        using var operate = ClientFor(subject, "tools.operate");
+        using var operate = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate);
         var loan = await operate.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
         loan.EnsureSuccessStatusCode();
 
@@ -100,7 +100,7 @@ public sealed class LoanIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
         var (toolId, itemId, _) = await CreateAvailableItemAsync();
         var subject = Guid.NewGuid();
         await LinkMemberAsync(subject, 1);
-        using var operate = ClientFor(subject, "tools.operate");
+        using var operate = ClientFor(subject, Permissions.ToolsBorrow, Permissions.ToolsOperate);
         (await operate.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 })).EnsureSuccessStatusCode();
         var loanId = await Database.ScalarAsync<int>(
             "SELECT Id FROM Loans WHERE ItemId = @itemId AND Status = 1",

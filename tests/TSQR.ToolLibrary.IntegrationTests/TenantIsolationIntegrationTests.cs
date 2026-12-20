@@ -18,6 +18,7 @@ public sealed class TenantIsolationIntegrationTests(ToolLibraryApiFixture fixtur
         Permissions.MembersManage,
         Permissions.MembersRegister,
         Permissions.ToolsManage,
+        Permissions.ToolsBorrow,
         Permissions.ToolsOperate,
         Permissions.ReservationsSelfService,
         Permissions.ReservationsComplete,
@@ -105,7 +106,7 @@ public sealed class TenantIsolationIntegrationTests(ToolLibraryApiFixture fixtur
         var subject = Guid.NewGuid();
         var memberId = await CreateLinkedMemberAsync(subject, CommunityB);
         var (_, itemId, _) = await CreateAvailableItemAsync(CommunityB);
-        using var client = ClientForCommunity(CommunityB, subject, Permissions.ToolsOperate);
+        using var client = ClientForCommunity(CommunityB, subject, Permissions.ToolsBorrow);
 
         var response = await client.PostAsJsonAsync(
             "/api/tools/loan",
