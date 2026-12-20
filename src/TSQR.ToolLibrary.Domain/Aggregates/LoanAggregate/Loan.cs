@@ -53,6 +53,7 @@ public class Loan : Entity<LoanId>, IAggregateRoot
     public int RenewalCount { get; private set; }
 
     public int CommunityId { get; private set; }
+    public DateTime? ReturnReminderSentAt { get; private set; }
 
     public static Result<Loan> Create(
         LoanId id,
@@ -172,7 +173,8 @@ public class Loan : Entity<LoanId>, IAggregateRoot
         decimal fineAccrued,
         decimal lateFeePerDay,
         int renewalCount,
-        int communityId)
+        int communityId,
+        DateTime? returnReminderSentAt = null)
     {
         var loan = new Loan(
             id,
@@ -187,7 +189,24 @@ public class Loan : Entity<LoanId>, IAggregateRoot
 
         loan.ReturnedDate = returnedDate ?? default;
         loan.FineAccrued = fineAccrued;
+        loan.ReturnReminderSentAt = returnReminderSentAt;
         return loan;
+    }
+
+    public Result RemindReturn(DateTime now, TimeSpan leadTime)
+    {
+        if (leadTime <= TimeSpan.Zero)
+            return new ValidationError(nameof(leadTime), "Reminder lead time must be positive.");
+        if (Status != LoanStatus.Active)
+            return new DomainError(nameof(Status), "Only active loans can be reminded.");
+        if (ReturnReminderSentAt is not null)
+            return new DomainError(nameof(ReturnReminderSentAt), "Return reminder was already sent.");
+        if (now >= DueDate || now < DueDate - leadTime)
+            return new DomainError(nameof(DueDate), "Loan is outside the return reminder window.");
+
+        ReturnReminderSentAt = now;
+        AddDomainEvent(new ReturnReminderEvent(Id, ItemId, MemberId, DueDate));
+        return Result.Success();
     }
 
     public Result EndLoan(DateTime expectedEndDate)

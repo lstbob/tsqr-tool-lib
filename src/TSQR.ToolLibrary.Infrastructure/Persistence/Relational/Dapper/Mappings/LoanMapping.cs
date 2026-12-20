@@ -15,6 +15,7 @@ internal sealed record LoanRow
     public decimal LateFeePerDay { get; init; }
     public int RenewalCount { get; init; }
     public int CommunityId { get; init; }
+    public DateTime? ReturnReminderSentAt { get; init; }
     public long RowVersion { get; init; }
 }
 
@@ -27,7 +28,8 @@ internal sealed record LoanInsertDto(
     decimal FineAccrued,
     decimal LateFeePerDay,
     int RenewalCount,
-    int CommunityId);
+    int CommunityId,
+    DateTime? ReturnReminderSentAt);
 
 internal sealed record LoanUpdateDto(
     int Id,
@@ -41,6 +43,7 @@ internal sealed record LoanUpdateDto(
     decimal LateFeePerDay,
     int RenewalCount,
     int CommunityId,
+    DateTime? ReturnReminderSentAt,
     long RowVersion);
 
 public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
@@ -48,8 +51,8 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
     public string TableName => "Loans";
 
     public string InsertSql =>
-        @"INSERT INTO Loans (MemberId, CheckoutDate, DueDate, ItemId, Status, FineAccrued, LateFeePerDay, RenewalCount, CommunityId)
-          VALUES (@MemberId, @CheckoutDate, @DueDate, @ItemId, @Status, @FineAccrued, @LateFeePerDay, @RenewalCount, @CommunityId)
+        @"INSERT INTO Loans (MemberId, CheckoutDate, DueDate, ItemId, Status, FineAccrued, LateFeePerDay, RenewalCount, CommunityId, ReturnReminderSentAt)
+          VALUES (@MemberId, @CheckoutDate, @DueDate, @ItemId, @Status, @FineAccrued, @LateFeePerDay, @RenewalCount, @CommunityId, @ReturnReminderSentAt)
 ";
 
     public string UpdateSql =>
@@ -58,7 +61,8 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
               DueDate = @DueDate, ItemId = @ItemId,
               Status = @Status, ReturnedDate = @ReturnedDate,
               FineAccrued = @FineAccrued, LateFeePerDay = @LateFeePerDay,
-              RenewalCount = @RenewalCount
+              RenewalCount = @RenewalCount,
+              ReturnReminderSentAt = @ReturnReminderSentAt
           WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
@@ -69,7 +73,7 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
     {
         var row = await db.QuerySingleOrDefaultAsync<LoanRow>(
             @"SELECT Id, MemberId, CheckoutDate, DueDate, ItemId,
-                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
+                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId, ReturnReminderSentAt,
                      xmin::text::bigint AS RowVersion
                FROM Loans WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
@@ -87,7 +91,8 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
             row.FineAccrued,
             row.LateFeePerDay,
             row.RenewalCount,
-            row.CommunityId);
+            row.CommunityId,
+            row.ReturnReminderSentAt);
 
         loan.SetRowVersion(row.RowVersion);
         return loan;
@@ -107,7 +112,8 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
         entity.FineAccrued,
         entity.LateFeePerDay,
         entity.RenewalCount,
-        entity.CommunityId);
+        entity.CommunityId,
+        entity.ReturnReminderSentAt);
 
     public object ToUpdateParameters(Loan entity) => new LoanUpdateDto(
         entity.Id.Value,
@@ -121,6 +127,7 @@ public sealed class LoanMapping : ISqlEntityMapping<Loan, LoanId>
         entity.LateFeePerDay,
         entity.RenewalCount,
         entity.CommunityId,
+        entity.ReturnReminderSentAt,
         entity.RowVersion);
 
     public object ToDeleteParameters(Loan entity) =>

@@ -195,7 +195,7 @@ public class ReminderProcessManagerTests
         {
             Time = new FakeTimeProvider(new DateTimeOffset(Now));
             Store = new Store(reservations, loans);
-            Queries = new Queries(Store);
+            Queries = new Queries(Store, Time);
             Lock = new FakeLock();
             Logger = new RecordingLogger<ReservationExpiryProcessManager>();
 
@@ -367,7 +367,7 @@ public class ReminderProcessManagerTests
             ValueTask.CompletedTask;
     }
 
-    private sealed class Queries(Store store) : IExpiredReservationQueries, IDueReminderQueries
+    private sealed class Queries(Store store, TimeProvider time) : IExpiredReservationQueries, IDueReminderQueries
     {
         public int Calls { get; private set; }
 
@@ -387,8 +387,8 @@ public class ReminderProcessManagerTests
             DateTime now, DateTime until, int batchSize, CancellationToken cancellationToken = default)
         {
             Calls++;
-            Assert.Equal(Now, now);
-            Assert.Equal(Now.AddDays(1), until);
+            Assert.Equal(time.GetUtcNow().UtcDateTime, now);
+            Assert.Equal(now.AddDays(1), until);
             IReadOnlyCollection<DuePickupReminder> due = store.Reservations
                 .Where(r => r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed
                     && r.PickupReminderSentAt is null && r.ExpiryDate > now && r.ExpiryDate <= until)

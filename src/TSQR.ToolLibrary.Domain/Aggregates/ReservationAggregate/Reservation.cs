@@ -31,6 +31,7 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
     public bool IsConfirmed { get; private set; }
     public int QueuePosition { get; private set; }
     public int CommunityId { get; private set; }
+    public DateTime? PickupReminderSentAt { get; private set; }
 
     public bool IsOpen => Status is ReservationStatus.Pending or ReservationStatus.Confirmed or ReservationStatus.Active;
 
@@ -113,9 +114,10 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         ReservationStatus status,
         bool isConfirmed,
         int queuePosition,
-        int communityId = 0)
+        int communityId = 0,
+        DateTime? pickupReminderSentAt = null)
     {
-        return new Reservation(
+        var reservation = new Reservation(
             id,
             itemId,
             memberId,
@@ -125,6 +127,25 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             isConfirmed,
             queuePosition,
             communityId);
+
+        reservation.PickupReminderSentAt = pickupReminderSentAt;
+        return reservation;
+    }
+
+    public Result RemindPickup(DateTime now, TimeSpan leadTime)
+    {
+        if (leadTime <= TimeSpan.Zero)
+            return new ValidationError(nameof(leadTime), "Reminder lead time must be positive.");
+        if (Status is not (ReservationStatus.Pending or ReservationStatus.Confirmed))
+            return new DomainError(nameof(Status), "Only pending or confirmed reservations can be reminded.");
+        if (PickupReminderSentAt is not null)
+            return new DomainError(nameof(PickupReminderSentAt), "Pickup reminder was already sent.");
+        if (now >= ExpiryDate || now < ExpiryDate - leadTime)
+            return new DomainError(nameof(ExpiryDate), "Reservation is outside the pickup reminder window.");
+
+        PickupReminderSentAt = now;
+        AddDomainEvent(new PickupDueReminderEvent(Id, ItemId, MemberId, ExpiryDate));
+        return Result.Success();
     }
 
     public Result ConfirmPickup()

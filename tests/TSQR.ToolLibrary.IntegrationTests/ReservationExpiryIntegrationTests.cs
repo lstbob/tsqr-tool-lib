@@ -206,15 +206,19 @@ public sealed class ReservationExpiryIntegrationTests(ToolLibraryApiFixture fixt
             await Database.ScalarAsync<string>("SELECT xmin::text FROM Reservations WHERE Id = @id", ("id", reservation)),
             await Database.ScalarAsync<string>("SELECT xmin::text FROM Loans WHERE Id = @id", ("id", loan)));
 
-    private async Task<int> InsertLoanAsync(int itemId, int status, int communityId, DateTime due) =>
-        await Database.ScalarAsync<int>(
+    private async Task<int> InsertLoanAsync(int itemId, int status, int communityId, DateTime due)
+    {
+        var memberId = await CreateMemberAsync(communityId: communityId);
+        return await Database.ScalarAsync<int>(
             @"INSERT INTO Loans (MemberId, CheckoutDate, DueDate, ItemId, Status, CommunityId)
-              VALUES (1, @checkout, @due, @itemId, @status, @communityId) RETURNING Id",
+              VALUES (@memberId, @checkout, @due, @itemId, @status, @communityId) RETURNING Id",
+            ("memberId", memberId),
             ("checkout", due.AddDays(-7)),
             ("due", due),
             ("itemId", itemId),
             ("status", status),
             ("communityId", communityId));
+    }
 
     private ReservationExpiryProcessManager NewProcessManager(DateTime now) =>
         new(
