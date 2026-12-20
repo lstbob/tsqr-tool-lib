@@ -62,7 +62,7 @@ Eight aggregate folders under `src/TSQR.ToolLibrary.Domain/Aggregates/`. Each ro
 | **InventoryItem** | ToolId, OwnerId, SerialNumber, `Status`, `Condition`, holder, loan count, usage time, repair flag | `Loan`, `Return`, `Reserve`, `MarkAsLost`, `MarkForRepair`, `CompleteRepair` | `ItemLoanedDomainEvent`, `ToolReturnedEvent`, `ToolMarkedForRepairEvent` | 🟢 reservation state no longer duplicated on the item (see #33) |
 | **Loan** | MemberId, ItemId, CheckoutDate, DueDate, `Status`, ReturnedDate, `FineAccrued` | `Create`, `EndLoan` (computes overdue + fine on return), `MarkNotReturned` | `LoanCreatedDomainEvent` (raised by `Loan.Create()`, side-effect on InventoryItem handled in `LoanCreatedDomainEventHandler`), `LoanOverdueDomainEvent` (carries member, fine and community; `LoanOverdueFineAccrualHandler` writes the Accrued entry) | 🟡 fine hard-coded; no renewal |
 | **FineAccount** | MemberId, CommunityId, Currency, ledger `Entries` (Accrued, Paid, Waived), `Balance` | `Create`, `Accrue`, `Pay`, `Waive` | none | 🟢 balance feeds borrowing eligibility |
-| **Reservation** | ItemId, MemberId, ReservationDate, ExpiryDate, `Status`, IsConfirmed, `QueuePosition` | `Create`, `ConfirmPickup`, `Activate`, `Cancel`, `Complete`, `CompleteOnLoan`, `MoveDownInQueue` | `ReservationCreatedDomainEvent` (raised by `Reservation.Create()`, side-effect on InventoryItem handled in `ReservationCreatedDomainEventHandler`), `ReservationConfirmedEvent`, `ReservationCancelledEvent`, `ReservationCompletedEvent` | 🟢 queue order enforced on pickup and loan; completion and cancellation shift open positions |
+| **Reservation** | ItemId, MemberId, ReservationDate, ExpiryDate, `Status`, IsConfirmed, `QueuePosition` | `Create`, `ConfirmPickup`, `Activate`, `Cancel`, `Complete`, `CompleteOnLoan`, `Expire`, `MoveDownInQueue` | `ReservationCreatedDomainEvent` (raised by `Reservation.Create()`, side-effect on InventoryItem handled in `ReservationCreatedDomainEventHandler`), `ReservationConfirmedEvent`, `ReservationCancelledEvent`, `ReservationExpiredEvent`, `ReservationCompletedEvent` | 🟢 queue order enforced on pickup and loan; completion and cancellation shift open positions |
 | **Member** | Name, contact, `Status`, `IsVerified`, verifier/date, `Record` | `Create`, `Verify`, `Suspend`, `Ban`, `Reinstate`, `IsEligibleToBorrow` | `MemberVerifiedEvent` | 🟢 |
 | **MaintenanceRecord** | ItemId, ReportedBy/Date, Description, `Status`, CompletedBy/Date, ResultingCondition | `Create`, `StartWork`, `Complete` | `ToolRepairedEvent` | 🟢 |
 | **Policy** *(+ Location, Country, Manufacturer as supporting entities)* | ToolType, LocationId, late fee/day, max loan/renewal/reservation days | `Create`, `SetDetails` | — | 🟡 defined, not enforced anywhere |
@@ -167,8 +167,9 @@ These came out of the analysis and are worth confirming in code:
    **Fixed for the dispatch pipeline — `DomainEventOrchestrator`/`DomainEventDispatcher` publish
    events in-transaction (commit `9fed56a`); the reminder/next-in-line trio (`PickupReminderEvent`,
    `ReturnReminderEvent`, `NextInLineNotificationEvent`) are still defined-but-not-raised stubs.
-4. **Reservation queue not automated** — `ReservationQueueService` and `MoveDownInQueue` exist but
-   cancellation/return don't shift the queue or notify the next member.
+4. **Reservation expiry partly automated** — `ReservationExpiryService` expires Pending/Confirmed
+   reservations past `ExpiryDate` (stored as Cancelled; no `Expired` status until the schema allows it)
+   and shifts the queue. Reminders and outbox events are still open (#72).
 5. **Fines not policy-driven** — `Loan.EndLoan` hard-codes `$1.00/day`; `Policy.LateFeePerDay`
    and `FineService` are unused.
 6. **No loan renewal** — `Policy.MaxRenewalCount` exists but `Loan` has no `Renew()`.

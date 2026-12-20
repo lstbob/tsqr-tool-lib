@@ -1,3 +1,4 @@
+using TSQR.Common.Errors;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.ReservationAggregate;

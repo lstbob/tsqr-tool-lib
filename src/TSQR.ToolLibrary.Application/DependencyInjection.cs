@@ -5,6 +5,7 @@ using TSQR.ToolLibrary.Application.Inventory.Commands;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.Application.Member.Commands;
 using TSQR.ToolLibrary.Application.Reservation.Commands;
+using TSQR.ToolLibrary.Application.Reservation.Expiry;
 using TSQR.ToolLibrary.Application.Tool.Commands;
 
 namespace TSQR.ToolLibrary.Application;
@@ -41,6 +42,9 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<CancelReservationCommand, Result>, CancelReservationCommandHandler>();
         services.AddScoped<IInteractor<ConfirmPickupCommand, Result>, ConfirmPickupCommandHandler>();
         services.AddScoped<IInteractor<CompleteReservationCommand, Result>, CompleteReservationCommandHandler>();
+        services.AddScoped<IInteractor<ExpireReservationCommand, Result>, ExpireReservationCommandHandler>();
+        services.AddScoped<IReservationExpiryProcessManager, ReservationExpiryProcessManager>();
+        services.AddScoped<BackgroundCommunityScope>();
         return services;
     }
 
@@ -74,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventCollector, DomainEventCollector>();
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.AddScoped<IDomainEventHandler<ReservationCancelledEvent>, ReservationCancelledEventHandler>();
+        services.AddScoped<IDomainEventHandler<ReservationExpiredEvent>, ReservationExpiredEventHandler>();
         services.AddScoped<IDomainEventHandler<ToolReturnedEvent>, ToolReturnedEventHandler>();
         services.AddScoped<IDomainEventHandler<InventoryItemRequiredEvent>, InventoryItemRequiredEventHandler>();
         services.AddScoped<IDomainEventHandler<LoanCreatedDomainEvent>, LoanCreatedDomainEventHandler>();

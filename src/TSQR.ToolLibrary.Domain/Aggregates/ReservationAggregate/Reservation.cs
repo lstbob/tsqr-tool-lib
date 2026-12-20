@@ -165,6 +165,18 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
         return Result.Success();
     }
 
+    public Result Expire(DateTime now)
+    {
+        if (Status is not (ReservationStatus.Pending or ReservationStatus.Confirmed))
+            return new DomainError(nameof(Status), "Only pending or confirmed reservations can expire.");
+        if (now < ExpiryDate)
+            return new DomainError(nameof(ExpiryDate), "Reservation has not reached its expiry date.");
+
+        Status = ReservationStatus.Cancelled;
+        AddDomainEvent(new ReservationExpiredEvent(Id, ItemId, MemberId, ExpiryDate));
+        return Result.Success();
+    }
+
     public Result Complete()
     {
         if (Status != ReservationStatus.Active)
