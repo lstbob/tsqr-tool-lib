@@ -6,6 +6,7 @@ Feature: Regular members borrow tools with the tools.borrow permission
   @api @REQ-2
   Scenario: A Regular member borrows a tool for themself
     Given I am signed in as the admin
+    And member 104 is verified
     And a tool is registered with one inventory item
     And I am signed in as member 104
     When I loan the registered item to member 104
@@ -22,6 +23,7 @@ Feature: Regular members borrow tools with the tools.borrow permission
   @api @REQ-4
   Scenario: Staff with tools.operate lend a tool to another member
     Given I am signed in as the admin
+    And member 104 is verified
     And a tool is registered with one inventory item
     When I loan the registered item to member 104
     Then the response status is 200
