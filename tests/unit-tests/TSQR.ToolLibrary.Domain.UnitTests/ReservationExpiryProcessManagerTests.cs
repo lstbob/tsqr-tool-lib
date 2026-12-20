@@ -40,8 +40,10 @@ public class ReservationExpiryProcessManagerTests
         Assert.Equal(ReservationStatus.Pending, c.Status);
         Assert.Equal(ReservationStatus.Active, d.Status);
         Assert.Equal(2, world.Store.Loads.Count);
-        Assert.Equal(2, world.Store.Saves.Count);
-        Assert.Equal(2, world.Store.Saves.Select(s => s.Scope).Distinct().Count());
+        Assert.Equal(2, world.Store.UnitsOfWork.Count);
+        Assert.Equal(2, world.Store.UnitsOfWork.Distinct().Count());
+        Assert.Contains(world.Store.Saves, s => s.Id.Equals(a.Id));
+        Assert.Contains(world.Store.Saves, s => s.Id.Equals(b.Id));
     }
 
     [Fact]
@@ -100,6 +102,7 @@ public class ReservationExpiryProcessManagerTests
         await world.RunAsync();
 
         Assert.Empty(world.Store.Saves);
+        Assert.Empty(world.Store.UnitsOfWork);
         Assert.Equal(0, world.Store.ReservationUpdates);
         Assert.Equal(0, world.Store.ItemUpdates);
         Assert.Equal(1, b.QueuePosition);
@@ -233,6 +236,8 @@ public class ReservationExpiryProcessManagerTests
 
         public List<SaveRecord> Saves { get; } = [];
 
+        public List<Guid> UnitsOfWork { get; } = [];
+
         public List<MemberId> Notified { get; } = [];
 
         public int ReservationUpdates { get; set; }
@@ -245,6 +250,7 @@ public class ReservationExpiryProcessManagerTests
         {
             Loads.Clear();
             Saves.Clear();
+            UnitsOfWork.Clear();
             Notified.Clear();
             ReservationUpdates = 0;
             ItemUpdates = 0;
@@ -256,7 +262,8 @@ public class ReservationExpiryProcessManagerTests
         public Guid Id { get; } = Guid.NewGuid();
     }
 
-    private sealed class ScopedReservations(Store store, ICurrentCommunity community, ScopeMarker marker)
+    private sealed class ScopedReservations(
+        Store store, ICurrentCommunity community, ScopeMarker marker, IDomainEventCollector collector)
         : IReservationRepository
     {
         public Task<Reservation?> GetByIdAsync(ReservationId id, CancellationToken cancellationToken = default)
@@ -270,6 +277,7 @@ public class ReservationExpiryProcessManagerTests
 
         public void Update(Reservation entity)
         {
+            collector.Track(entity);
             store.ReservationUpdates++;
             store.Saves.Add(new SaveRecord(entity.Id, community.CommunityId.Value, marker.Id));
         }
@@ -282,14 +290,18 @@ public class ReservationExpiryProcessManagerTests
                 store.Reservations.Where(r => r.ItemId == itemId && r.CommunityId == community.CommunityId.Value).ToList());
     }
 
-    private sealed class ScopedItems(Store store) : IRepository<InventoryItem, InventoryItemId>
+    private sealed class ScopedItems(Store store, IDomainEventCollector collector) : IRepository<InventoryItem, InventoryItemId>
     {
         public Task<InventoryItem?> GetByIdAsync(InventoryItemId id, CancellationToken cancellationToken = default) =>
             Task.FromResult(store.Items.FirstOrDefault(i => i.Id.Equals(id)));
 
         public Task AddAsync(InventoryItem entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public void Update(InventoryItem entity) => store.ItemUpdates++;
+        public void Update(InventoryItem entity)
+        {
+            collector.Track(entity);
+            store.ItemUpdates++;
+        }
 
         public void Delete(InventoryItem entity) { }
     }
@@ -298,6 +310,7 @@ public class ReservationExpiryProcessManagerTests
     {
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
+            store.UnitsOfWork.Add(marker.Id);
             if (store.FailSaveFor is { } failing &&
                 store.Saves.Any(s => s.Scope == marker.Id && s.Id.Equals(failing)))
                 throw new ConcurrencyConflictException("Reservations");
