@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TSQR.Common.Messaging;
 using TSQR.Common.Messaging.RabbitMq;
 using TSQR.Common.WebApi;
@@ -11,6 +12,8 @@ using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Postgres;
 using TSQR.ToolLibrary.WebApi.Controllers.Dtos;
 using TSQR.ToolLibrary.WebApi.Messaging;
 using TSQR.ToolLibrary.WebApi.Queries;
+using TSQR.ToolLibrary.WebApi.Scheduling;
+using TSQR.ToolLibrary.Application.Reservation.Expiry;
 using TSQR.ToolLibrary.Application.Member.Accounts;
 using TSQR.ToolLibrary.WebApi.Security;
 
@@ -31,7 +34,7 @@ builder.Services.AddSingleton<IDbConnectionFactory>(_ => new PostgresConnectionF
 builder.Services.AddSingleton<ISqlDialect>(_ => new PostgresDialect());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
-builder.Services.AddScoped<ICurrentCommunity, TenantContextCurrentCommunity>();
+builder.Services.AddCurrentCommunity();
 builder.Services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
 
 builder.Services.AddScoped<ISqlUnitOfWork>(sp =>
@@ -87,6 +90,12 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["RabbitMq:Host"]))
 }
 
 builder.Services.AddHostedService<OutboxPublisherService>();
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.Configure<ReservationExpiryOptions>(
+    builder.Configuration.GetSection(ReservationExpiryOptions.SectionName));
+builder.Services.AddSingleton<IReservationExpiryLock, PostgresAdvisoryLock>();
+builder.Services.AddSingleton<IExpiredReservationQueries, ExpiredReservationQueries>();
+builder.Services.AddHostedService<ReservationExpiryService>();
 builder.Services.AddApplicationFeatures();
 
 builder.Services.AddScoped<
