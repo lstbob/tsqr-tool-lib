@@ -13,6 +13,7 @@ internal sealed record ReservationRow
     public bool IsConfirmed { get; init; }
     public int QueuePosition { get; init; }
     public int CommunityId { get; init; }
+    public DateTime? PickupReminderSentAt { get; init; }
     public long RowVersion { get; init; }
 }
 
@@ -24,7 +25,8 @@ internal sealed record ReservationInsertDto(
     ReservationStatus Status,
     bool IsConfirmed,
     int QueuePosition,
-    int CommunityId);
+    int CommunityId,
+    DateTime? PickupReminderSentAt);
 
 internal sealed record ReservationUpdateDto(
     int Id,
@@ -36,6 +38,7 @@ internal sealed record ReservationUpdateDto(
     bool IsConfirmed,
     int QueuePosition,
     int CommunityId,
+    DateTime? PickupReminderSentAt,
     long RowVersion);
 
 public sealed class ReservationMapping : ISqlEntityMapping<Reservation, ReservationId>
@@ -43,8 +46,8 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
     public string TableName => "Reservations";
 
     public string InsertSql =>
-        @"INSERT INTO Reservations (ItemId, MemberId, ReservationDate, ExpiryDate, Status, IsConfirmed, QueuePosition, CommunityId)
-          VALUES (@ItemId, @MemberId, @ReservationDate, @ExpiryDate, @Status, @IsConfirmed, @QueuePosition, @CommunityId)
+        @"INSERT INTO Reservations (ItemId, MemberId, ReservationDate, ExpiryDate, Status, IsConfirmed, QueuePosition, CommunityId, PickupReminderSentAt)
+          VALUES (@ItemId, @MemberId, @ReservationDate, @ExpiryDate, @Status, @IsConfirmed, @QueuePosition, @CommunityId, @PickupReminderSentAt)
 ";
 
     public string UpdateSql =>
@@ -52,7 +55,8 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
           SET ItemId = @ItemId, MemberId = @MemberId,
               ReservationDate = @ReservationDate, ExpiryDate = @ExpiryDate,
               Status = @Status, IsConfirmed = @IsConfirmed,
-              QueuePosition = @QueuePosition
+              QueuePosition = @QueuePosition,
+              PickupReminderSentAt = @PickupReminderSentAt
           WHERE Id = @Id AND CommunityId = @CommunityId AND xmin::text::bigint = @RowVersion
           RETURNING xmin::text::bigint";
 
@@ -63,7 +67,7 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
     {
         var row = await db.QuerySingleOrDefaultAsync<ReservationRow>(
             @"SELECT Id, ItemId, MemberId, ReservationDate, ExpiryDate,
-                     Status, IsConfirmed, QueuePosition, CommunityId,
+                     Status, IsConfirmed, QueuePosition, CommunityId, PickupReminderSentAt,
                      xmin::text::bigint AS RowVersion
               FROM Reservations WHERE Id = @Id AND CommunityId = @CommunityId", new { Id = id.Value, CommunityId = communityId });
 
@@ -79,7 +83,8 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
             row.Status,
             row.IsConfirmed,
             row.QueuePosition,
-            row.CommunityId);
+            row.CommunityId,
+            row.PickupReminderSentAt);
 
         reservation.SetRowVersion(row.RowVersion);
         return reservation;
@@ -98,7 +103,8 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
         entity.Status,
         entity.IsConfirmed,
         entity.QueuePosition,
-        entity.CommunityId);
+        entity.CommunityId,
+        entity.PickupReminderSentAt);
 
     public object ToUpdateParameters(Reservation entity) => new ReservationUpdateDto(
         entity.Id.Value,
@@ -110,6 +116,7 @@ public sealed class ReservationMapping : ISqlEntityMapping<Reservation, Reservat
         entity.IsConfirmed,
         entity.QueuePosition,
         entity.CommunityId,
+        entity.PickupReminderSentAt,
         entity.RowVersion);
 
     public object ToDeleteParameters(Reservation entity) =>

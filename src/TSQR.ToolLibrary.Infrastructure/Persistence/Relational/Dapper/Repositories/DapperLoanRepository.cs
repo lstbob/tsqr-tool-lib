@@ -18,7 +18,7 @@ public sealed class DapperLoanRepository(
     {
         var rows = await Database.QueryAsync<LoanRow>(
             @"SELECT Id, MemberId, CheckoutDate, DueDate, ItemId,
-                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
+                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId, ReturnReminderSentAt,
                      xmin::text::bigint AS RowVersion
                FROM Loans
                WHERE MemberId = @MemberId AND Status = @Status AND CommunityId = @CommunityId",
@@ -33,7 +33,7 @@ public sealed class DapperLoanRepository(
     {
         var rows = await Database.QueryAsync<LoanRow>(
             @"SELECT Id, MemberId, CheckoutDate, DueDate, ItemId,
-                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId,
+                     Status, ReturnedDate, FineAccrued, LateFeePerDay, RenewalCount, CommunityId, ReturnReminderSentAt,
                      xmin::text::bigint AS RowVersion
                FROM Loans
                WHERE ItemId = @ItemId AND Status = @Status AND CommunityId = @CommunityId
@@ -58,7 +58,8 @@ public sealed class DapperLoanRepository(
             row.FineAccrued,
             row.LateFeePerDay,
             row.RenewalCount,
-            row.CommunityId);
+            row.CommunityId,
+            row.ReturnReminderSentAt);
 
         loan.SetRowVersion(row.RowVersion);
         return loan;

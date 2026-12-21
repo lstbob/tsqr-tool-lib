@@ -33,5 +33,17 @@ public class DomainEventRegistrationTests
         }
     }
 
+    [Fact]
+    public void ReminderEvents_HaveInTransactionHandlers()
+    {
+        var services = new DescriptorCollection();
+        services.AddDomainEventFeatures();
+
+        Assert.Contains(services, d =>
+            d.ServiceType == typeof(IDomainEventHandler<TSQR.ToolLibrary.Domain.Events.PickupDueReminderEvent>));
+        Assert.Contains(services, d =>
+            d.ServiceType == typeof(IDomainEventHandler<TSQR.ToolLibrary.Domain.Events.ReturnReminderEvent>));
+    }
+
     private sealed class DescriptorCollection : List<ServiceDescriptor>, IServiceCollection;
 }

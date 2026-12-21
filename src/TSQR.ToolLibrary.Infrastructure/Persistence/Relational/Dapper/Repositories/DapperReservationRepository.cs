@@ -19,7 +19,7 @@ public sealed class DapperReservationRepository(
     {
         var rows = await Database.QueryAsync<ReservationRow>(
             @"SELECT Id, ItemId, MemberId, ReservationDate, ExpiryDate, Status,
-                     IsConfirmed, QueuePosition, CommunityId, xmin::text::bigint AS RowVersion
+                     IsConfirmed, QueuePosition, CommunityId, PickupReminderSentAt, xmin::text::bigint AS RowVersion
               FROM Reservations WHERE ItemId = @ItemId AND CommunityId = @CommunityId",
             new { ItemId = itemId.Value, CommunityId = CurrentCommunity.CommunityId.Value }
         );
@@ -35,7 +35,8 @@ public sealed class DapperReservationRepository(
                     r.Status,
                     r.IsConfirmed,
                     r.QueuePosition,
-                    r.CommunityId);
+                    r.CommunityId,
+                    r.PickupReminderSentAt);
 
                 reservation.SetRowVersion(r.RowVersion);
                 return reservation;

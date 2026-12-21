@@ -93,8 +93,9 @@ Invariants are enforced in factories/methods via the validation extensions in Co
   `ReservationCreatedDomainEvent`, `ReservationConfirmedEvent`, `ReservationCancelledEvent`,
   `ToolMarkedForRepairEvent`, `ToolRepairedEvent`, `LoanOverdueDomainEvent`,
   `MemberVerifiedEvent`.
-- **Defined but never raised (stubs):** `PickupReminderEvent`, `ReturnReminderEvent`,
-  `NextInLineNotificationEvent` — the notification side of the domain is not yet wired.
+- **Defined but never raised (stubs):** `PickupReminderEvent`, `NextInLineNotificationEvent` —
+  the notification side of the domain is not yet wired. `ReturnReminderEvent` and
+  `PickupDueReminderEvent` are raised by the scheduled expiry process (#148).
 
 > ✅ Events are **collected from tracked aggregates and dispatched in-transaction** by
 > `DomainEventOrchestrator` / `DomainEventDispatcher` (the eShop "Option A" pattern — dispatch
@@ -166,10 +167,12 @@ These came out of the analysis and are worth confirming in code:
    next-in-line events are never even raised.~~
    **Fixed for the dispatch pipeline — `DomainEventOrchestrator`/`DomainEventDispatcher` publish
    events in-transaction (commit `9fed56a`); the reminder/next-in-line trio (`PickupReminderEvent`,
-   `ReturnReminderEvent`, `NextInLineNotificationEvent`) are still defined-but-not-raised stubs.
+   `NextInLineNotificationEvent`) are still defined-but-not-raised stubs; `ReturnReminderEvent` is now
+   raised by the scheduler.
 4. **Reservation expiry partly automated** — `ReservationExpiryService` expires Pending/Confirmed
    reservations past `ExpiryDate` (stored as Cancelled; no `Expired` status until the schema allows it)
-   and shifts the queue. Reminders and outbox events are still open (#72).
+   and shifts the queue. Pickup and return reminders are raised one day ahead (`ReservationExpiry:ReminderLeadTime`);
+   outbox events are still open (#72).
 5. **Fines not policy-driven** — `Loan.EndLoan` hard-codes `$1.00/day`; `Policy.LateFeePerDay`
    and `FineService` are unused.
 6. **No loan renewal** — `Policy.MaxRenewalCount` exists but `Loan` has no `Renew()`.
