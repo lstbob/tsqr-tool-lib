@@ -62,6 +62,25 @@ public class ReservationExpiryServiceTests
     }
 
     [Fact]
+    public void The_reminder_lead_time_defaults_to_one_day_and_is_set_in_the_application_settings()
+    {
+        Assert.Equal(TimeSpan.FromDays(1), new ReservationExpiryOptions().ReminderLeadTime);
+
+        var options = new ReservationExpiryOptions();
+        new ConfigurationBuilder().Build().GetSection("ReservationExpiry").Bind(options);
+        Assert.Equal(TimeSpan.FromDays(1), options.ReminderLeadTime);
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Dockerfile")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        var settings = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(directory.FullName, "src", "TSQR.ToolLibrary.WebApi", "appsettings.json"))
+            .Build();
+        Assert.Equal("1.00:00:00", settings["ReservationExpiry:ReminderLeadTime"]);
+    }
+
+    [Fact]
     public void Interval_binds_from_the_ReservationExpiry_section()
     {
         var configuration = new ConfigurationBuilder()

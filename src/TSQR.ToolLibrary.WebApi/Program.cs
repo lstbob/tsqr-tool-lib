@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TSQR.Common.Messaging;
 using TSQR.Common.Messaging.RabbitMq;
@@ -95,6 +96,9 @@ builder.Services.Configure<ReservationExpiryOptions>(
     builder.Configuration.GetSection(ReservationExpiryOptions.SectionName));
 builder.Services.AddSingleton<IReservationExpiryLock, PostgresAdvisoryLock>();
 builder.Services.AddSingleton<IExpiredReservationQueries, ExpiredReservationQueries>();
+builder.Services.AddSingleton<IDueReminderQueries, DueReminderQueries>();
+builder.Services.AddSingleton(sp =>
+    new ReminderSchedule(sp.GetRequiredService<IOptions<ReservationExpiryOptions>>().Value.ReminderLeadTime));
 builder.Services.AddHostedService<ReservationExpiryService>();
 builder.Services.AddApplicationFeatures();
 

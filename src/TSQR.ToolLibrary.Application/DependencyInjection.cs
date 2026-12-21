@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<ConfirmPickupCommand, Result>, ConfirmPickupCommandHandler>();
         services.AddScoped<IInteractor<CompleteReservationCommand, Result>, CompleteReservationCommandHandler>();
         services.AddScoped<IInteractor<ExpireReservationCommand, Result>, ExpireReservationCommandHandler>();
+        services.AddScoped<IInteractor<SendPickupReminderCommand, Result>, SendPickupReminderCommandHandler>();
         services.AddScoped<IReservationExpiryProcessManager, ReservationExpiryProcessManager>();
         services.AddScoped<BackgroundCommunityScope>();
         return services;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IInteractor<LoanToolCommand, Result>, LoanToolCommandHandler>();
         services.AddScoped<IInteractor<MarkLoanAsNotReturnedCommand, Result>, MarkLoanAsNotReturnedCommandHandler>();
         services.AddScoped<IInteractor<RenewLoanCommand, Result>, RenewLoanCommandHandler>();
+        services.AddScoped<IInteractor<SendReturnReminderCommand, Result>, SendReturnReminderCommandHandler>();
         return services;
     }
 
@@ -87,7 +89,8 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<ItemLostDomainEvent>, ItemLostEventHandler>();
         services.AddScoped<IDomainEventHandler<NextInLineNotificationEvent>, NextInLineNotificationHandler>();
         services.AddScoped<IDomainEventHandler<PickupReminderEvent>, PickupReminderHandler>();
-        services.AddScoped<IPostCommitDomainEventHandler<ReturnReminderEvent>, ReturnReminderHandler>();
+        services.AddScoped<IDomainEventHandler<PickupDueReminderEvent>, DomainEventAuditHandler<PickupDueReminderEvent>>();
+        services.AddScoped<IDomainEventHandler<ReturnReminderEvent>, DomainEventAuditHandler<ReturnReminderEvent>>();
         services.AddScoped<IDomainEventHandler<ToolRegisteredEvent>, DomainEventAuditHandler<ToolRegisteredEvent>>();
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, DomainEventAuditHandler<ItemLoanedDomainEvent>>();
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, ItemLoanedDomainEventHandler>();
