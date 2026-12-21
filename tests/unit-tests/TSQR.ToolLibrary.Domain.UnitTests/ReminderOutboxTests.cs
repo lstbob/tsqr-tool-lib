@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using TSQR.Common.DomainKernel;
 using TSQR.Common.Events;
 using TSQR.Common.Interactors;
 using TSQR.Common.Messaging;
