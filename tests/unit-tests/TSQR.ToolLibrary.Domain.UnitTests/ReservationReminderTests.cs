@@ -30,6 +30,7 @@ public class ReservationReminderTests
         Assert.Equal(reservation.ItemId, raised.ItemId);
         Assert.Equal(reservation.MemberId, raised.MemberId);
         Assert.Equal(expiryDate, raised.ExpiryDate);
+        Assert.Equal(reservation.CommunityId, raised.CommunityId);
         Assert.DoesNotContain(reservation.DomainEvents, e => e is PickupReminderEvent);
         Assert.Equal(status, reservation.Status);
     }

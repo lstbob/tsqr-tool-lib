@@ -12,6 +12,9 @@ public sealed class PickupDueReminderOutboxHandler(ICrossDomainEventBus bus)
                 domainEvent.ReservationId.Value,
                 domainEvent.ItemId.Value,
                 domainEvent.MemberId.Value,
-                domainEvent.ExpiryDate),
+                domainEvent.ExpiryDate)
+            {
+                CommunityId = domainEvent.CommunityId,
+            },
             cancellationToken);
 }

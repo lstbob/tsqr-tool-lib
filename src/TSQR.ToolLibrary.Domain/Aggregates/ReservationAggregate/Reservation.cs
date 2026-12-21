@@ -144,7 +144,7 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             return new DomainError(nameof(ExpiryDate), "Reservation is outside the pickup reminder window.");
 
         PickupReminderSentAt = now;
-        AddDomainEvent(new PickupDueReminderEvent(Id, ItemId, MemberId, ExpiryDate));
+        AddDomainEvent(new PickupDueReminderEvent(Id, ItemId, MemberId, ExpiryDate, CommunityId));
         return Result.Success();
     }
 
