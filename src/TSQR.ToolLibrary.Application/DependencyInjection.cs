@@ -91,6 +91,8 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<PickupReminderEvent>, PickupReminderHandler>();
         services.AddScoped<IDomainEventHandler<PickupDueReminderEvent>, DomainEventAuditHandler<PickupDueReminderEvent>>();
         services.AddScoped<IDomainEventHandler<ReturnReminderEvent>, DomainEventAuditHandler<ReturnReminderEvent>>();
+        services.AddScoped<IDomainEventHandler<PickupDueReminderEvent>, PickupDueReminderOutboxHandler>();
+        services.AddScoped<IDomainEventHandler<ReturnReminderEvent>, ReturnReminderOutboxHandler>();
         services.AddScoped<IDomainEventHandler<ToolRegisteredEvent>, DomainEventAuditHandler<ToolRegisteredEvent>>();
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, DomainEventAuditHandler<ItemLoanedDomainEvent>>();
         services.AddScoped<IDomainEventHandler<ItemLoanedDomainEvent>, ItemLoanedDomainEventHandler>();

@@ -205,7 +205,7 @@ public class Loan : Entity<LoanId>, IAggregateRoot
             return new DomainError(nameof(DueDate), "Loan is outside the return reminder window.");
 
         ReturnReminderSentAt = now;
-        AddDomainEvent(new ReturnReminderEvent(Id, ItemId, MemberId, DueDate));
+        AddDomainEvent(new ReturnReminderEvent(Id, ItemId, MemberId, DueDate, CommunityId));
         return Result.Success();
     }
 

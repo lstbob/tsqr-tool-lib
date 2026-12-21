@@ -26,6 +26,7 @@ public class LoanReturnReminderTests
         Assert.Equal(loan.ItemId, raised.ItemId);
         Assert.Equal(loan.MemberId, raised.BorrowerId);
         Assert.Equal(due, raised.DueDate);
+        Assert.Equal(loan.CommunityId, raised.CommunityId);
         Assert.Equal(LoanStatus.Active, loan.Status);
     }
 
