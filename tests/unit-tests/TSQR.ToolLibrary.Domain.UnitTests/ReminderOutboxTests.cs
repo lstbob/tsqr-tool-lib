@@ -38,12 +38,14 @@ public class ReminderOutboxTests
 
         Assert.True(result.IsSuccess);
         var message = Assert.Single(world.Db.Outbox);
-        Assert.Equal(typeof(PickupDueReminderIntegrationEvent).FullName, message.EventType);
+        Assert.Equal("tool-library.pickup-due-reminder", message.EventType);
         var payload = JsonSerializer.Deserialize<PickupDueReminderIntegrationEvent>(message.Payload, Web)!;
         Assert.Equal(reservation.Id.Value, payload.ReservationId);
         Assert.Equal(reservation.ItemId.Value, payload.ItemId);
         Assert.Equal(reservation.MemberId.Value, payload.MemberId);
         Assert.Equal(Utc("2026-12-21T09:00:00Z"), payload.ExpiryDate.ToUniversalTime());
+        Assert.Equal(reservation.CommunityId, payload.CommunityId);
+        Assert.Equal(reservation.CommunityId, message.CommunityId);
         Assert.Equal(Now, world.Db.PickupSentAt[reservation.Id.Value]);
         Assert.Equal(Now, reservation.PickupReminderSentAt);
     }
@@ -58,12 +60,14 @@ public class ReminderOutboxTests
 
         Assert.True(result.IsSuccess);
         var message = Assert.Single(world.Db.Outbox);
-        Assert.Equal(typeof(ReturnReminderIntegrationEvent).FullName, message.EventType);
+        Assert.Equal("tool-library.return-reminder", message.EventType);
         var payload = JsonSerializer.Deserialize<ReturnReminderIntegrationEvent>(message.Payload, Web)!;
         Assert.Equal(loan.Id.Value, payload.LoanId);
         Assert.Equal(loan.ItemId.Value, payload.ItemId);
         Assert.Equal(loan.MemberId.Value, payload.BorrowerId);
         Assert.Equal(Utc("2026-12-21T09:00:00Z"), payload.DueDate.ToUniversalTime());
+        Assert.Equal(loan.CommunityId, payload.CommunityId);
+        Assert.Equal(loan.CommunityId, message.CommunityId);
         Assert.Equal(Now, world.Db.ReturnSentAt[loan.Id.Value]);
         Assert.Equal(Now, loan.ReturnReminderSentAt);
     }
@@ -78,9 +82,9 @@ public class ReminderOutboxTests
         await world.RunProcessAsync();
 
         Assert.Equal(2, world.Db.Outbox.Count);
-        var pickup = Assert.Single(world.Db.Outbox, m => m.EventType == typeof(PickupDueReminderIntegrationEvent).FullName);
+        var pickup = Assert.Single(world.Db.Outbox, m => m.EventType == "tool-library.pickup-due-reminder");
         Assert.Equal(r1.Id.Value, JsonSerializer.Deserialize<PickupDueReminderIntegrationEvent>(pickup.Payload, Web)!.ReservationId);
-        var ret = Assert.Single(world.Db.Outbox, m => m.EventType == typeof(ReturnReminderIntegrationEvent).FullName);
+        var ret = Assert.Single(world.Db.Outbox, m => m.EventType == "tool-library.return-reminder");
         Assert.Equal(l1.Id.Value, JsonSerializer.Deserialize<ReturnReminderIntegrationEvent>(ret.Payload, Web)!.LoanId);
     }
 
@@ -159,15 +163,15 @@ public class ReminderOutboxTests
         var handler = new PickupDueReminderOutboxHandler(bus);
 
         await handler.HandleAsync(
-            new PickupDueReminderEvent(new ReservationId(4), new InventoryItemId(5), new MemberId(6), Now),
+            new PickupDueReminderEvent(new ReservationId(4), new InventoryItemId(5), new MemberId(6), Now, 9),
             CancellationToken.None);
 
         var published = Assert.IsType<PickupDueReminderIntegrationEvent>(Assert.Single(bus.Published));
-        Assert.Equal((4, 5, 6, Now), (published.ReservationId, published.ItemId, published.MemberId, published.ExpiryDate));
+        Assert.Equal((4, 5, 6, Now, 9), (published.ReservationId, published.ItemId, published.MemberId, published.ExpiryDate, published.CommunityId));
 
         bus.Fail = true;
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await handler.HandleAsync(
-            new PickupDueReminderEvent(new ReservationId(4), new InventoryItemId(5), new MemberId(6), Now),
+            new PickupDueReminderEvent(new ReservationId(4), new InventoryItemId(5), new MemberId(6), Now, 9),
             CancellationToken.None));
     }
 
@@ -178,15 +182,15 @@ public class ReminderOutboxTests
         var handler = new ReturnReminderOutboxHandler(bus);
 
         await handler.HandleAsync(
-            new ReturnReminderEvent(new LoanId(4), new InventoryItemId(5), new MemberId(6), Now),
+            new ReturnReminderEvent(new LoanId(4), new InventoryItemId(5), new MemberId(6), Now, 9),
             CancellationToken.None);
 
         var published = Assert.IsType<ReturnReminderIntegrationEvent>(Assert.Single(bus.Published));
-        Assert.Equal((4, 5, 6, Now), (published.LoanId, published.ItemId, published.BorrowerId, published.DueDate));
+        Assert.Equal((4, 5, 6, Now, 9), (published.LoanId, published.ItemId, published.BorrowerId, published.DueDate, published.CommunityId));
 
         bus.Fail = true;
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await handler.HandleAsync(
-            new ReturnReminderEvent(new LoanId(4), new InventoryItemId(5), new MemberId(6), Now),
+            new ReturnReminderEvent(new LoanId(4), new InventoryItemId(5), new MemberId(6), Now, 9),
             CancellationToken.None));
     }
 

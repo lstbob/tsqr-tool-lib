@@ -12,6 +12,9 @@ public sealed class ReturnReminderOutboxHandler(ICrossDomainEventBus bus)
                 domainEvent.LoanId.Value,
                 domainEvent.ItemId.Value,
                 domainEvent.BorrowerId.Value,
-                domainEvent.DueDate),
+                domainEvent.DueDate)
+            {
+                CommunityId = domainEvent.CommunityId,
+            },
             cancellationToken);
 }
