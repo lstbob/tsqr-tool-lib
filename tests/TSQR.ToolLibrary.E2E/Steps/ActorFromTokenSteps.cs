@@ -24,7 +24,7 @@ public sealed class ActorFromTokenSteps(
     public async Task GivenMemberHasAnActiveLoan(int memberId)
     {
         await LoanRegisteredItemToAsync(memberId);
-        loanId = await FindLoanIdAsync();
+        loanId = tool.LoanId;
         dueDateBefore = await ReadLoanDueDateAsync();
     }
 
@@ -218,16 +218,10 @@ public sealed class ActorFromTokenSteps(
             HttpMethod.Post,
             "/api/tools/loan",
             JsonSerializer.Serialize(new { itemId = tool.ItemId, memberId }));
-        Assert.True(api.StatusCode == 200, $"Loaning the item to member {memberId} failed with status {api.StatusCode}.");
-    }
-
-    private async Task<int> FindLoanIdAsync()
-    {
-        await api.SendAsync(HttpMethod.Get, $"/api/loans?toolId={tool.ToolId}", null);
-        Assert.Equal(200, api.StatusCode);
-        Assert.True(JsonValues.TryResolve(api.ParseBody(), "items.0.loanId", out var id),
-            "The loans list does not expose a loanId for the loaned item.");
-        return JsonValues.ReadId(id);
+        Assert.True(api.StatusCode == 201, $"Loaning the item to member {memberId} failed with status {api.StatusCode}.");
+        Assert.True(JsonValues.TryResolve(api.ParseBody(), "loanId", out var createdLoanId),
+            "The loan response does not expose a loanId.");
+        tool.LoanId = JsonValues.ReadId(createdLoanId);
     }
 
     private async Task<string?> ReadLoanDueDateAsync()

@@ -78,8 +78,15 @@ public sealed class ToolLibrarySteps(ToolLibraryApi api, ToolLibraryState tool)
         api.SendAsync(HttpMethod.Get, $"/api/reservations/{tool.ReservationId}", null);
 
     [When("I loan the registered item to member {int}")]
-    public Task WhenILoanTheRegisteredItemToMember(int memberId) =>
-        api.SendAsync(HttpMethod.Post, "/api/tools/loan", JsonSerializer.Serialize(new { itemId = tool.ItemId, memberId }));
+    public async Task WhenILoanTheRegisteredItemToMember(int memberId)
+    {
+        await api.SendAsync(HttpMethod.Post, "/api/tools/loan", JsonSerializer.Serialize(new { itemId = tool.ItemId, memberId }));
+        if (api.StatusCode == 201
+            && JsonValues.TryResolve(api.ParseBody(), "loanId", out var loanId))
+        {
+            tool.LoanId = JsonValues.ReadId(loanId);
+        }
+    }
 
     [When("I return the registered item")]
     public Task WhenIReturnTheRegisteredItem() =>
@@ -90,8 +97,8 @@ public sealed class ToolLibrarySteps(ToolLibraryApi api, ToolLibraryState tool)
     {
         var expected = name switch
         {
-            "tool id" => tool.ToolId.ToString(CultureInfo.InvariantCulture),
-            "item id" => tool.ItemId.ToString(CultureInfo.InvariantCulture),
+            "tool id" or "tool" => tool.ToolId.ToString(CultureInfo.InvariantCulture),
+            "item id" or "item" => tool.ItemId.ToString(CultureInfo.InvariantCulture),
             "model" => tool.Model,
             "serial number" => tool.SerialNumber,
             _ => throw new ArgumentException($"Unknown registered value \"{name}\"."),

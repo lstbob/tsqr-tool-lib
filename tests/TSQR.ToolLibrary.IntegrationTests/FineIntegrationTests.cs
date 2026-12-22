@@ -60,7 +60,7 @@ public sealed class FineIntegrationTests(ToolLibraryApiFixture fixture) : ApiTes
 
         Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
         Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
         Assert.Equal(1, await Database.ScalarAsync<long>(
             @"SELECT count(*) FROM FineLedgerEntries e JOIN FineAccounts a ON a.Id = e.FineAccountId
               WHERE a.MemberId = @id AND e.Kind = 2 AND e.Amount = 60.00", ("id", memberId)));

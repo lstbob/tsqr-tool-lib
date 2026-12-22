@@ -9,6 +9,7 @@ using TSQR.Common.Results;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.Application.Security;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
+using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
 using TSQR.ToolLibrary.WebApi.Controllers;
 using TSQR.ToolLibrary.WebApi.Controllers.Dtos;
@@ -34,6 +35,18 @@ public class MemberBorrowingTests
     }
 
     [Fact]
+    public void The_loan_endpoint_declares_a_Created_response()
+    {
+        var loan = typeof(ToolsCommandController).GetMethod(nameof(ToolsCommandController.Loan))!;
+
+        var produced = loan.GetCustomAttributes<ProducesResponseTypeAttribute>().ToList();
+
+        var created = Assert.Single(produced, a => a.StatusCode == StatusCodes.Status201Created);
+        Assert.Equal(typeof(LoanCreatedResponse), created.Type);
+        Assert.DoesNotContain(produced, a => a.StatusCode == StatusCodes.Status200OK);
+    }
+
+    [Fact]
     public void Loan_declares_a_forbidden_response()
     {
         var loan = typeof(ToolsCommandController).GetMethod(nameof(ToolsCommandController.Loan))!;
@@ -44,14 +57,16 @@ public class MemberBorrowingTests
     }
 
     [Fact]
-    public async Task Loan_for_self_with_only_tools_borrow_returns_200()
+    public async Task The_loan_endpoint_answers_Created_with_the_loan_id_and_location()
     {
         var interactor = new GuardedLoanInteractor();
         var controller = CreateController(interactor, CallerMemberId, Permissions.ToolsBorrow);
 
         var result = await controller.Loan(new LoanToolRequest(ItemId, CallerMemberId), CancellationToken.None);
 
-        Assert.IsType<OkResult>(result);
+        var created = Assert.IsType<CreatedResult>(result);
+        Assert.Equal("/api/loans/42", created.Location);
+        Assert.Equal(42, Assert.IsType<LoanCreatedResponse>(created.Value).LoanId);
         Assert.False(interactor.Received!.CanLoanForOthers);
     }
 
@@ -68,7 +83,7 @@ public class MemberBorrowingTests
     }
 
     [Fact]
-    public async Task Loan_for_other_member_with_tools_borrow_and_tools_operate_returns_200()
+    public async Task Loan_for_other_member_with_tools_borrow_and_tools_operate_returns_201()
     {
         var interactor = new GuardedLoanInteractor();
         var controller = CreateController(
@@ -76,7 +91,7 @@ public class MemberBorrowingTests
 
         var result = await controller.Loan(new LoanToolRequest(ItemId, OtherMemberId), CancellationToken.None);
 
-        Assert.IsType<OkResult>(result);
+        Assert.IsType<CreatedResult>(result);
         Assert.True(interactor.LoanCreated);
     }
 
@@ -100,7 +115,7 @@ public class MemberBorrowingTests
     }
 
     private static ToolsCommandController CreateController(
-        IInteractor<LoanToolCommand, Result> loan,
+        IInteractor<LoanToolCommand, Result<LoanId>> loan,
         int actorMemberId,
         params string[] permissions) =>
         new(
@@ -110,22 +125,22 @@ public class MemberBorrowingTests
             new FakeCurrentUser(permissions),
             new FakeCurrentMember(actorMemberId));
 
-    private sealed class GuardedLoanInteractor : IInteractor<LoanToolCommand, Result>
+    private sealed class GuardedLoanInteractor : IInteractor<LoanToolCommand, Result<LoanId>>
     {
         public LoanToolCommand? Received { get; private set; }
 
         public bool LoanCreated { get; private set; }
 
-        public Task<Result> ExecuteAsync(LoanToolCommand command, CancellationToken cancellationToken)
+        public Task<Result<LoanId>> ExecuteAsync(LoanToolCommand command, CancellationToken cancellationToken)
         {
             Received = command;
             var access = AccessGuard.EnsureActingFor(
                 command.MemberId, command.ActorMemberId, command.CanLoanForOthers, "loan a tool");
             if (access.IsFailure)
-                return Task.FromResult<Result>(access.Error);
+                return Task.FromResult<Result<LoanId>>(access.Error);
 
             LoanCreated = true;
-            return Task.FromResult(Result.Success());
+            return Task.FromResult<Result<LoanId>>(new LoanId(42));
         }
     }
 

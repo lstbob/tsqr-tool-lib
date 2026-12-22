@@ -7,11 +7,11 @@ Feature: Loan ends on return
     Given I am signed in as the admin
     And a tool is registered with one inventory item
     When I loan the registered item to member 1
-    Then the response status is 200
+    Then the response status is 201
     When I return the registered item
     Then the response status is 200
     When I loan the registered item to member 1
-    Then the response status is 200
+    Then the response status is 201
     When I read the inventory item of the registered tool
     Then the response status is 200
     And the response JSON "status" is "3"

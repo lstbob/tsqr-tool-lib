@@ -112,7 +112,7 @@ public sealed class TenantIsolationIntegrationTests(ToolLibraryApiFixture fixtur
             "/api/tools/loan",
             new { ItemId = itemId, MemberId = memberId });
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(CommunityB, await Database.ScalarAsync<int>(
             "SELECT CommunityId FROM Loans WHERE ItemId = @itemId", ("itemId", itemId)));
     }
@@ -179,19 +179,20 @@ public sealed class TenantIsolationIntegrationTests(ToolLibraryApiFixture fixtur
     public async Task Community_B_sees_none_of_the_rows_of_community_A_in_a_list_loans()
     {
         await SeedCommunityAAsync();
-        using var client = ClientForCommunity(CommunityB, Guid.NewGuid());
+        using var client = ClientForCommunity(CommunityB, Guid.NewGuid(), Permissions.LoansManage);
 
         var response = await client.GetAsync("/api/loans?page=1&pageSize=100");
 
         response.EnsureSuccessStatusCode();
         var page = await ReadJsonAsync(response);
-        var communityALoanedItems = (await Database.ColumnAsync<int>(
-            "SELECT Id FROM InventoryItems WHERE CommunityId = @community AND Status = 3", ("community", CommunityA)));
-        Assert.NotEmpty(communityALoanedItems);
-        Assert.Empty(ItemIds(page).Intersect(communityALoanedItems));
+        var communityALoans = await Database.ColumnAsync<int>(
+            "SELECT Id FROM Loans WHERE CommunityId = @community AND Status = 1", ("community", CommunityA));
+        Assert.NotEmpty(communityALoans);
+        var listed = page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("loanId").GetInt32()).ToList();
+        Assert.Empty(listed.Intersect(communityALoans));
         Assert.Equal(
             await Database.ScalarAsync<long>(
-                "SELECT count(*) FROM InventoryItems WHERE CommunityId = @community AND Status = 3",
+                "SELECT count(*) FROM Loans WHERE CommunityId = @community AND Status = 1",
                 ("community", CommunityB)),
             page.GetProperty("totalCount").GetInt64());
     }

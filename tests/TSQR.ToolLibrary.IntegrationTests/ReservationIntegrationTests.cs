@@ -49,7 +49,7 @@ public sealed class ReservationIntegrationTests(ToolLibraryApiFixture fixture) :
 
         var loan = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
 
-        Assert.Equal(HttpStatusCode.OK, loan.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, loan.StatusCode);
         var firstStatus = await Database.ScalarAsync<int>(
             "SELECT Status FROM Reservations WHERE ItemId = @itemId AND MemberId = 1",
             ("itemId", itemId));

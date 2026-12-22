@@ -18,7 +18,7 @@ public sealed class ToolsCommandController(
     IInteractor<UpdateToolDetailsCommand, Result> updateToolDetails,
     IInteractor<SetScarcityLevelCommand, Result> setScarcity,
     IInteractor<RemoveScarcityLevelCommand, Result> removeScarcity,
-    IInteractor<LoanToolCommand, Result> loanTool,
+    IInteractor<LoanToolCommand, Result<LoanId>> loanTool,
     IInteractor<ReturnToolCommand, Result> returnTool,
     IInteractor<MarkToolForRepairCommand, Result> markForRepair,
     IInteractor<CompleteRepairCommand, Result> completeRepair,
@@ -34,7 +34,7 @@ public sealed class ToolsCommandController(
     private readonly IInteractor<SetScarcityLevelCommand, Result> _setScarcity = setScarcity;
     private readonly IInteractor<RemoveScarcityLevelCommand, Result> _removeScarcity =
         removeScarcity;
-    private readonly IInteractor<LoanToolCommand, Result> _loanTool = loanTool;
+    private readonly IInteractor<LoanToolCommand, Result<LoanId>> _loanTool = loanTool;
     private readonly IInteractor<ReturnToolCommand, Result> _returnTool = returnTool;
     private readonly IInteractor<MarkToolForRepairCommand, Result> _markForRepair = markForRepair;
     private readonly IInteractor<CompleteRepairCommand, Result> _completeRepair = completeRepair;
@@ -164,7 +164,7 @@ public sealed class ToolsCommandController(
 
     [HttpPost("loan")]
     [Authorize(Policy = Permissions.ToolsBorrow)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(LoanCreatedResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
@@ -179,7 +179,7 @@ public sealed class ToolsCommandController(
 
         var result = await _loanTool.ExecuteAsync(command, ct);
         if (result.IsSuccess)
-            return Ok();
+            return Created($"/api/loans/{result.Value.Value}", new LoanCreatedResponse(result.Value.Value));
 
         return ToErrorResult(result.Error);
     }
