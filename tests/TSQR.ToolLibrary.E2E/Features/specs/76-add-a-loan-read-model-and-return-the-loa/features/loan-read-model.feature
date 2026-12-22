@@ -79,21 +79,25 @@ Feature: Loan read model and loan id on create
 
   @api @REQ-9 @REQ-12
   Scenario: A member without loans.manage cannot see another member's loan
-    Given member 7 has an active loan
-    And I am signed in as member 8 without the loans.manage permission
+    Given I am signed in as the admin
+    And member 104 is verified
+    And member 104 has an active loan
+    And I am signed in as member 105 without the loans.manage permission
     When I list loans
-    Then the response JSON "items" does not contain the loan of member 7
-    When I read the loan of member 7
+    Then the response JSON "items" does not contain the loan of member 104
+    When I read the loan of member 104
     Then the response status is 404
 
   @api @REQ-9 @REQ-11
   Scenario: The borrower sees their own loan
-    Given member 7 has an active loan
-    And I am signed in as member 7
+    Given I am signed in as the admin
+    And member 104 is verified
+    And member 104 has an active loan
+    And I am signed in as member 104
     When I list loans
-    Then the response JSON "items" contains the loan of member 7
-    And every item in the response JSON "items" has "memberId" "7"
-    When I read the loan of member 7
+    Then the response JSON "items" contains the loan of member 104
+    And every item in the response JSON "items" has "memberId" "104"
+    When I read the loan of member 104
     Then the response status is 200
 
   @api @REQ-12
@@ -105,9 +109,10 @@ Feature: Loan read model and loan id on create
   @api @REQ-13
   Scenario: The borrower renews the loan by the returned id
     Given I am signed in as the admin
+    And member 104 is verified
     And a tool is registered with one inventory item
-    And I loaned the registered item to member 7
-    And I am signed in as member 7
+    And I loaned the registered item to member 104
+    And I am signed in as member 104
     When I renew the loan by the returned loan id
     Then the response status is 200
     And the loan due date is extended

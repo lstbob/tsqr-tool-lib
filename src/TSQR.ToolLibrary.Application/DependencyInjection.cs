@@ -51,7 +51,7 @@ public static class DependencyInjection
 
     public static IServiceCollection AddLoanFeatures(this IServiceCollection services)
     {
-        services.AddScoped<IInteractor<LoanToolCommand, Result>, LoanToolCommandHandler>();
+        services.AddScoped<IInteractor<LoanToolCommand, Result<LoanId>>, LoanToolCommandHandler>();
         services.AddScoped<IInteractor<MarkLoanAsNotReturnedCommand, Result>, MarkLoanAsNotReturnedCommandHandler>();
         services.AddScoped<IInteractor<RenewLoanCommand, Result>, RenewLoanCommandHandler>();
         services.AddScoped<IInteractor<SendReturnReminderCommand, Result>, SendReturnReminderCommandHandler>();
