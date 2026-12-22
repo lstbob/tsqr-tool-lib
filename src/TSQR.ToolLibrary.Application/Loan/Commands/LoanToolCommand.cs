@@ -23,9 +23,9 @@ public class LoanToolCommandHandler(
     IReservationRepository reservationRepository,
     ICurrentCommunity currentCommunity,
     DomainEventOrchestrator orchestrator)
-    : IInteractor<LoanToolCommand, Result>
+    : IInteractor<LoanToolCommand, Result<LoanId>>
 {
-    public async Task<Result> ExecuteAsync(LoanToolCommand command, CancellationToken cancellationToken)
+    public async Task<Result<LoanId>> ExecuteAsync(LoanToolCommand command, CancellationToken cancellationToken)
     {
         var accessResult = AccessGuard.EnsureActingFor(
             command.MemberId,
@@ -116,7 +116,7 @@ public class LoanToolCommandHandler(
         await loanRepository.AddAsync(loan, cancellationToken);
         await orchestrator.SaveEntitiesAsync(loan, cancellationToken);
 
-        return Result.Success();
+        return loan.Id;
     }
 
     private static Result EnsureSameCommunity(MemberAgg member, InventoryItem item, InventoryItemId itemId) =>

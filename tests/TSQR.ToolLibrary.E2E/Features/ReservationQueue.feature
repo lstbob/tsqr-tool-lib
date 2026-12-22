@@ -35,7 +35,7 @@ Feature: Reservation queue through the gateway
     When I reserve the registered item for member 1
     Then the response status is 200
     When I loan the registered item to member 1
-    Then the response status is 200
+    Then the response status is 201
     When I read the reservation of member 1
     Then the response JSON "status" is "5"
 
@@ -72,7 +72,7 @@ Feature: Reservation queue through the gateway
     When I read the reservation of member 2
     Then the response JSON "queuePosition" is "2"
     When I loan the registered item to member 1
-    Then the response status is 200
+    Then the response status is 201
     When I read the reservation of member 2
     Then the response JSON "queuePosition" is "1"
 
@@ -98,7 +98,7 @@ Feature: Reservation queue through the gateway
     When I reserve the registered item for member 2
     Then the response status is 200
     When I loan the registered item to member 1
-    Then the response status is 200
+    Then the response status is 201
     When I return the registered item
     Then the response status is 200
     When I read the reservation of member 1

@@ -47,7 +47,7 @@ public sealed class AuthorizationIntegrationTests(ToolLibraryApiFixture fixture)
 
         var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 2 });
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(1, await Database.ScalarAsync<long>(
             "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 2 AND Status = 1",
             ("itemId", itemId)));
@@ -77,7 +77,7 @@ public sealed class AuthorizationIntegrationTests(ToolLibraryApiFixture fixture)
 
         var response = await client.PostAsJsonAsync("/api/tools/loan", new { ItemId = itemId, MemberId = 1 });
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(1, await Database.ScalarAsync<long>(
             "SELECT count(*) FROM Loans WHERE ItemId = @itemId AND MemberId = 1 AND Status = 1",
             ("itemId", itemId)));

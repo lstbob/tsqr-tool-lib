@@ -123,7 +123,8 @@ builder.Services.AddScoped<IInteractor<GetReservationsQuery, PagedResult<Reserva
 builder.Services.AddScoped<IInteractor<GetReservationByIdQuery, ReservationListItem?>, GetReservationByIdHandler>();
 builder.Services.AddScoped<IInteractor<GetInventoryQuery, PagedResult<InventoryListItem>>, GetInventoryHandler>();
 builder.Services.AddScoped<IInteractor<GetInventoryByIdQuery, InventoryListItem?>, GetInventoryByIdHandler>();
-builder.Services.AddScoped<IInteractor<GetActiveLoansByItemQuery, IReadOnlyDictionary<int, GetActiveLoansByItemHandler.Row>>, GetActiveLoansByItemHandler>();
+builder.Services.AddScoped<IInteractor<GetLoansQuery, PagedResult<LoanListItem>>, GetLoansHandler>();
+builder.Services.AddScoped<IInteractor<GetLoanByIdQuery, LoanListItem?>, GetLoanByIdHandler>();
 builder.Services.AddScoped<IInteractor<GetMaintenanceQuery, PagedResult<MaintenanceListItem>>, GetMaintenanceHandler>();
 
 var app = builder.Build();
