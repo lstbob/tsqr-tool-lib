@@ -249,9 +249,8 @@ public sealed class TenantScopingSteps(
             HttpMethod.Post,
             "/api/tools/loan",
             JsonSerializer.Serialize(new { itemId = tool.ItemId, memberId }));
-        Assert.True(api.StatusCode == 200, $"Loaning the item failed with status {api.StatusCode}.");
-        await api.SendAsync(HttpMethod.Get, $"/api/loans?toolId={tool.ToolId}", null);
-        Assert.True(JsonValues.TryResolve(api.ParseBody(), "items.0.loanId", out var id));
+        Assert.True(api.StatusCode == 201, $"Loaning the item failed with status {api.StatusCode}.");
+        Assert.True(JsonValues.TryResolve(api.ParseBody(), "loanId", out var id));
         loanId = JsonValues.ReadId(id);
     }
 

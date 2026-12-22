@@ -6,6 +6,12 @@ public sealed class ToolLibraryState
 
     public int ItemId { get; set; }
 
+    public int LoanId { get; set; }
+
+    public string LoanLocation { get; set; } = string.Empty;
+
+    public string LoanDueDate { get; set; } = string.Empty;
+
     public int ReservationId { get; set; }
 
     public Dictionary<int, int> ReservationIdsByMember { get; } = [];

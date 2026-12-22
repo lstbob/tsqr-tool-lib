@@ -39,6 +39,20 @@ public class LoanToolCommandHandlerTests
         Assert.Equal(1, uow.SaveChangesAsyncCallCount);
     }
 
+    [Fact]
+    public async Task The_loan_command_returns_the_id_assigned_to_the_stored_loan()
+    {
+        var loanRepository = new FakeLoanRepository(assignedId: 42);
+        var handler = CreateHandler(loanRepository, new NoopUnitOfWork(), MakeItem(), MakeTool(), MakePolicy());
+
+        var result = await handler.ExecuteAsync(
+            new LoanToolCommand(ItemId, BorrowerId, ActorMemberId: BorrowerId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new LoanId(42), result.Value);
+    }
+
     [Theory]
     [InlineData(ItemStatus.Loaned)]
     [InlineData(ItemStatus.Lost)]
@@ -352,7 +366,7 @@ public class LoanToolCommandHandlerTests
         public void Delete(Member entity) { }
     }
 
-    private sealed class FakeLoanRepository(IReadOnlyCollection<Loan>? activeLoans = null)
+    private sealed class FakeLoanRepository(IReadOnlyCollection<Loan>? activeLoans = null, int? assignedId = null)
         : ILoanRepository
     {
         public List<Loan> AddedLoans { get; } = [];
@@ -364,6 +378,8 @@ public class LoanToolCommandHandlerTests
 
         public Task AddAsync(Loan entity, CancellationToken cancellationToken = default)
         {
+            if (assignedId is not null)
+                entity.SetAssignedId(new LoanId(assignedId.Value));
             AddedLoans.Add(entity);
             return Task.CompletedTask;
         }
