@@ -43,7 +43,7 @@ outward dependency from Domain to Application/Infrastructure.
 | **Reservation** | A request to pick up an item on a future date; carries a queue position and pickup confirmation. |
 | **MaintenanceRecord** | A repair ticket for an InventoryItem (Reported → InProgress → Completed). |
 | **Policy** | Tool-type + location lending rules (max loan days, max renewals, late fee/day, max reservation days). |
-| **Location / Country** | Where items live; basis for per-location scarcity and policy. |
+| **LocationId** | Key for per-location scarcity and policy. |
 | **ScarcityLevel / AmortizationRate / Condition** | Tracked attributes that classify availability, wear, and state. |
 
 > **Note:** the codebase splits **Tool** (catalog) from **InventoryItem** (copy) — a good
@@ -65,7 +65,7 @@ Eight aggregate folders under `src/TSQR.ToolLibrary.Domain/Aggregates/`. Each ro
 | **Reservation** | ItemId, MemberId, ReservationDate, ExpiryDate, `Status`, IsConfirmed, `QueuePosition` | `Create`, `ConfirmPickup`, `Activate`, `Cancel`, `Complete`, `CompleteOnLoan`, `Expire`, `MoveDownInQueue` | `ReservationCreatedDomainEvent` (raised by `Reservation.Create()`, side-effect on InventoryItem handled in `ReservationCreatedDomainEventHandler`), `ReservationConfirmedEvent`, `ReservationCancelledEvent`, `ReservationExpiredEvent`, `ReservationCompletedEvent` | 🟢 queue order enforced on pickup and loan; completion and cancellation shift open positions |
 | **Member** | Name, contact, `Status`, `IsVerified`, verifier/date, `Record` | `Create`, `Verify`, `Suspend`, `Ban`, `Reinstate`, `IsEligibleToBorrow` | `MemberVerifiedEvent` | 🟢 |
 | **MaintenanceRecord** | ItemId, ReportedBy/Date, Description, `Status`, CompletedBy/Date, ResultingCondition | `Create`, `StartWork`, `Complete` | `ToolRepairedEvent` | 🟢 |
-| **Policy** *(+ Location, Country, Manufacturer as supporting entities)* | ToolType, LocationId, late fee/day, max loan/renewal/reservation days | `Create`, `SetDetails` | — | 🟡 defined, not enforced anywhere |
+| **Policy** *(+ Manufacturer as supporting entities)* | ToolType, LocationId, late fee/day, max loan/renewal/reservation days | `Create`, `SetDetails` | — | 🟡 defined, not enforced anywhere |
 
 Invariants are enforced in factories/methods via the validation extensions in Common
 (e.g. non-empty strings, defined/non-default enums, dates not in past/future, positive ints).
@@ -73,8 +73,8 @@ Invariants are enforced in factories/methods via the validation extensions in Co
 ### 4.2 Value objects, enums & state machines
 
 - **Value objects:** all aggregate IDs (`ToolId`, `MemberId`, `InventoryItemId`, `LoanId`,
-  `ReservationId`, `LocationId`, `CountryId`, `MaintenanceRecordId`, `PolicyId`,
-  `ManufacturerId`) plus `Address`. They derive from a `ValueObject` base providing
+  `ReservationId`, `LocationId`, `MaintenanceRecordId`, `PolicyId`,
+  `ManufacturerId`). They derive from a `ValueObject` base providing
   component-based equality. (Prevents primitive-obsession — good.)
 - **Enums / state machines** (all use `NotSet = 0` as an invalid default, validated on use):
   - `ItemStatus`: Available → Reserved → Loaned → UnderMaintenance → Lost
@@ -106,9 +106,8 @@ Invariants are enforced in factories/methods via the validation extensions in Co
 
 ### 4.4 Domain services
 
-- **`FineService`** — overdue-fine calculation (days overdue × fee). Implemented, but the
-  Application layer doesn't call it; `Loan.EndLoan` hard-codes `$1.00/day` instead.
-- **`MemberVerificationService`** — eligibility + admin-can-verify checks (used by `VerifyMemberCommand`).
+- **`FineService`** — overdue-fine calculation (days overdue × fee). The fee comes from the
+  loan's Policy snapshot (`Loan.LateFeePerDay`).
 - **`ReservationQueueService`** — next-position, next-in-line, shift-after-cancel logic.
   Implemented but **not integrated** with the reservation commands.
 
@@ -173,8 +172,8 @@ These came out of the analysis and are worth confirming in code:
    reservations past `ExpiryDate` (stored as Cancelled; no `Expired` status until the schema allows it)
    and shifts the queue. Pickup and return reminders are raised one day ahead (`ReservationExpiry:ReminderLeadTime`);
    outbox events are still open (#72).
-5. **Fines not policy-driven** — `Loan.EndLoan` hard-codes `$1.00/day`; `Policy.LateFeePerDay`
-   and `FineService` are unused.
+5. **Fines policy-driven** — `Loan` snapshots `Policy.LateFeePerDay` at checkout and
+   `Loan.EndLoan` calculates the fine with `FineService`.
 6. **No loan renewal** — `Policy.MaxRenewalCount` exists but `Loan` has no `Renew()`.
 7. **Policies unenforced** — `Policy` (max loan/reservation days) isn't consulted by any handler.
 8. **No tests** — unit tests were removed; there is currently no safety net.

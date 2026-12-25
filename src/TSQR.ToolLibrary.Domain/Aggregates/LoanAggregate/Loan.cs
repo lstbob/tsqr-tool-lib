@@ -4,9 +4,6 @@ namespace TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
 
 public class Loan : Entity<LoanId>, IAggregateRoot
 {
-    public const decimal DefaultLateFeePerDay = 1.00m;
-    public const int DefaultMaxLoanDurationDays = 7;
-
     private Loan(
         LoanId id,
         MemberId memberId,
@@ -62,7 +59,7 @@ public class Loan : Entity<LoanId>, IAggregateRoot
         DateTime dueDate,
         InventoryItemId itemId,
         LoanStatus status,
-        decimal lateFeePerDay = DefaultLateFeePerDay,
+        decimal lateFeePerDay,
         int renewalCount = 0,
         int communityId = 0)
     {
@@ -105,23 +102,6 @@ public class Loan : Entity<LoanId>, IAggregateRoot
     }
 
     /// <summary>
-    /// Backward-compatible factory. Picks a default 7-day loan duration and the
-    /// legacy $1.00/day fine rate. New call sites should use the
-    /// <see cref="Create(MemberId, InventoryItemId, int, decimal, int)"/> overload
-    /// which derives both from the active <see cref="Aggregates.PolicyAggregate.Policy"/>.
-    /// </summary>
-    public static Result<Loan> Create(
-        MemberId memberId,
-        DateTime checkoutDate,
-        LoanStatus status,
-        DateTime dueDate,
-        InventoryItemId itemId,
-        int communityId = 0)
-    {
-        return Create(new LoanId(default), memberId, checkoutDate, dueDate, itemId, status, DefaultLateFeePerDay, 0, communityId);
-    }
-
-    /// <summary>
     /// Policy-driven factory. <paramref name="maxLoanDurationDays"/> and
     /// <paramref name="lateFeePerDay"/> are taken from the active Policy at the
     /// moment of checkout and snapshotted on the new Loan so policy changes
@@ -145,17 +125,6 @@ public class Loan : Entity<LoanId>, IAggregateRoot
             loan.Value.AddDomainEvent(new LoanCreatedDomainEvent(itemId, memberId, communityId));
         return loan;
     }
-
-    /// <summary>
-    /// Backward-compatible default factory. Uses the legacy 7-day duration and
-    /// $1.00/day fine rate. Prefer the Policy-driven overload above in handlers
-    /// that have access to the active Policy.
-    /// </summary>
-    public static Result<Loan> Create(
-        MemberId memberId,
-        InventoryItemId itemId,
-        int communityId = 0)
-        => Create(memberId, itemId, DefaultMaxLoanDurationDays, DefaultLateFeePerDay, communityId);
 
     /// <summary>
     /// Rehydrates a loan from persistence. Unlike <see cref="Create(MemberId, InventoryItemId, int, decimal, int)"/>,
