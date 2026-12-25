@@ -178,7 +178,7 @@ public class AggregateDomainEventTests
         var now = DateTime.UtcNow;
         var checkout = now.AddDays(-1);
         var due = now.AddDays(7);
-        var loanResult = Loan.Create(new LoanId(1), borrower, checkout, due, itemId, LoanStatus.Active);
+        var loanResult = Loan.Create(new LoanId(1), borrower, checkout, due, itemId, LoanStatus.Active, lateFeePerDay: 1.00m);
         Assert.True(loanResult.IsSuccess);
         var loan = loanResult.Value;
 
@@ -286,7 +286,7 @@ public class AggregateDomainEventTests
         var now = DateTime.UtcNow;
         var loanResult = Loan.Create(
             new LoanId(1), borrower, now.AddDays(-10), now.AddDays(7),
-            itemId, LoanStatus.Returned);
+            itemId, LoanStatus.Returned, lateFeePerDay: 1.00m);
         Assert.True(loanResult.IsSuccess);
         var loan = loanResult.Value;
 
