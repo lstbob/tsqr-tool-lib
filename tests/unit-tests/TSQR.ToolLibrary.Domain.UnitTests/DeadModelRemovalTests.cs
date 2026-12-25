@@ -1,4 +1,5 @@
 using System.Reflection;
+using TSQR.Common.Errors;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.LoanAggregate;
 using TSQR.ToolLibrary.Domain.Aggregates.LocationAggregate;
