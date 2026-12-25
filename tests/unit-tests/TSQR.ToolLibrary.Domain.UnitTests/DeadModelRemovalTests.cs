@@ -72,6 +72,8 @@ public class DeadModelRemovalTests
         var loan = MakeLoan(1m, 3, out var returned);
         var result = new FineService().CalculateFine(loan, returned, -1.00m);
         Assert.True(result.IsFailure);
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal("lateFeePerDay", error.Code);
     }
 
     [Fact]

@@ -74,7 +74,7 @@ Invariants are enforced in factories/methods via the validation extensions in Co
 
 - **Value objects:** all aggregate IDs (`ToolId`, `MemberId`, `InventoryItemId`, `LoanId`,
   `ReservationId`, `LocationId`, `MaintenanceRecordId`, `PolicyId`,
-  `ManufacturerId`) plus `Address`. They derive from a `ValueObject` base providing
+  `ManufacturerId`). They derive from a `ValueObject` base providing
   component-based equality. (Prevents primitive-obsession — good.)
 - **Enums / state machines** (all use `NotSet = 0` as an invalid default, validated on use):
   - `ItemStatus`: Available → Reserved → Loaned → UnderMaintenance → Lost
