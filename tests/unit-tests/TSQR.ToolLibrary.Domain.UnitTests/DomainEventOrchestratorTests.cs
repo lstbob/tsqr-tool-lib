@@ -150,7 +150,7 @@ public class DomainEventOrchestratorTests
         Assert.True(item.Loan(new MemberId(2)).IsSuccess);
         Assert.Single(item.DomainEvents);
 
-        var loanResult = Loan.Create(new MemberId(2), item.Id);
+        var loanResult = Loan.Create(new MemberId(2), item.Id, maxLoanDurationDays: 7, lateFeePerDay: 1.00m);
         Assert.True(loanResult.IsSuccess);
         var loan = loanResult.Value;
 
