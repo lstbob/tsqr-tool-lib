@@ -111,6 +111,40 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
             (await ReadJsonAsync(response)).GetProperty("message").GetString());
     }
 
+    [Fact]
+    public async Task Verify_member_stores_verified_active_row()
+    {
+        var memberId = await RegisterMemberAsync();
+        var adminId = await RegisterMemberAsync();
+        var adminSubject = Guid.NewGuid();
+        await LinkMemberAsync(adminSubject, adminId);
+        using var admin = ClientFor(adminSubject, "members.manage");
+
+        var response = await admin.PostAsJsonAsync("/api/members/verify", new { MemberId = memberId });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(await Database.ScalarAsync<bool>(
+            "SELECT IsVerified FROM Members WHERE Id = @id", ("id", memberId)));
+        Assert.Equal(1, await Database.ScalarAsync<int>(
+            "SELECT Status FROM Members WHERE Id = @id", ("id", memberId)));
+    }
+
+    [Fact]
+    public async Task Suspend_banned_member_is_rejected_and_row_is_unchanged()
+    {
+        var memberId = await RegisterMemberAsync();
+        using var admin = ClientWith("members.manage");
+
+        var ban = await admin.PostAsJsonAsync("/api/members/ban", new { MemberId = memberId });
+        Assert.Equal(HttpStatusCode.OK, ban.StatusCode);
+
+        var suspend = await admin.PostAsJsonAsync("/api/members/suspend", new { MemberId = memberId });
+
+        Assert.Equal(HttpStatusCode.BadRequest, suspend.StatusCode);
+        Assert.Equal(3, await Database.ScalarAsync<int>(
+            "SELECT Status FROM Members WHERE Id = @id", ("id", memberId)));
+    }
+
     private async Task<int> RegisterMemberAsync()
     {
         using var client = ClientWith("members.register");
