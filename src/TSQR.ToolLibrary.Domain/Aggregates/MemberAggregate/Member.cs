@@ -189,6 +189,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
         if (_state == MembershipState.Banned)
             return BannedError();
+        if (_state != MembershipState.Applicant)
+            return new DomainError(nameof(Status), "Only an applicant can request access.");
 
         if (AccessRequestStatus == AccessRequestStatus.Pending)
             return new DomainError(nameof(AccessRequestStatus), "Access request is already pending.");
