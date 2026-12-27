@@ -87,6 +87,36 @@ public class MemberBorrowingEligibilityTests
         Assert.Equal("Status", error.Code);
     }
 
+    [Theory]
+    [InlineData(MembershipState.Applicant, false)]
+    [InlineData(MembershipState.Verified, false)]
+    [InlineData(MembershipState.Suspended, false)]
+    [InlineData(MembershipState.Banned, false)]
+    [InlineData(MembershipState.Active, true)]
+    public void Only_an_Active_member_can_borrow(MembershipState state, bool eligible)
+    {
+        var member = MemberStateTransitionTests.InState(state);
+
+        var result = member.EnsureEligibleToBorrow(0m, 0);
+
+        Assert.Equal(eligible, result.IsSuccess);
+        Assert.Equal(eligible, member.IsEligibleToBorrow());
+        if (!eligible)
+            Assert.IsType<DomainError>(result.Error);
+    }
+
+    [Theory]
+    [InlineData(MemberStatus.Suspended, false, MembershipState.Applicant)]
+    [InlineData(MemberStatus.NotSet, false, MembershipState.Applicant)]
+    public void A_row_with_an_invalid_combination_gives_no_extra_rights(MemberStatus status, bool verified, MembershipState state)
+    {
+        var member = MemberStateTransitionTests.Load(status, verified);
+
+        Assert.Equal(state, MemberStateTransitionTests.StateOf(member));
+        Assert.False(member.IsEligibleToBorrow());
+        Assert.True(member.EnsureEligibleToBorrow(0m, 0).IsFailure);
+    }
+
     private static Member MakeMember(
         MemberStatus status = MemberStatus.Active,
         bool isVerified = true) =>

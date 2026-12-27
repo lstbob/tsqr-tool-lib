@@ -53,14 +53,6 @@ public sealed class ActorFromTokenSteps(
         Assert.Equal(JsonValueKind.False, verified.ValueKind);
     }
 
-    [Given("member {int} has a pending access request")]
-    public async Task GivenMemberHasAPendingAccessRequest(int memberId)
-    {
-        await SignInAsync(memberId);
-        await api.SendAsync(HttpMethod.Post, "/api/members/request-access", AccessBody());
-        Assert.Equal(200, api.StatusCode);
-    }
-
     [When("I renew that loan")]
     public Task WhenIRenewThatLoan() => api.SendAsync(HttpMethod.Post, $"/api/loans/{loanId}/renew", null);
 
