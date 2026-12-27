@@ -4,5 +4,6 @@ public enum IdentificationType
 {
     NotSet = 0,
     VideoIdentification,
-    PictureIdentification
+    PictureIdentification,
+    Passport
 }

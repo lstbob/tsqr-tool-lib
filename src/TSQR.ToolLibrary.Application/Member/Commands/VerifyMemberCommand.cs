@@ -19,6 +19,10 @@ public class VerifyMemberCommandHandler(
         if (verifyResult.IsFailure)
             return verifyResult.Error;
 
+        var activateResult = member.Activate();
+        if (activateResult.IsFailure)
+            return activateResult.Error;
+
         memberRepository.Update(member);
         await orchestrator.SaveEntitiesAsync(member, cancellationToken);
 

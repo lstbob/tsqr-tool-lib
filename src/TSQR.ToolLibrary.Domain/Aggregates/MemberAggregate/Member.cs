@@ -27,8 +27,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
         Address = address;
         Email = email;
         PhoneNumber = phoneNumber;
-        Status = status;
-        IsVerified = isVerified;
+        _state = DeriveState(status, isVerified);
+        _bannedWasVerified = isVerified;
         VerifiedByAdminId = verifiedByAdminId;
         VerificationDate = verificationDate;
         Record = record;
@@ -44,14 +44,46 @@ public class Member : Entity<MemberId>, IAggregateRoot
     public string Address { get; }
     public string Email { get; }
     public string PhoneNumber { get; }
-    public MemberStatus Status { get; private set; }
-    public bool IsVerified { get; private set; }
+    private MembershipState _state;
+    private bool _bannedWasVerified;
+
+    public MemberStatus Status => _state switch
+    {
+        MembershipState.Applicant => MemberStatus.Active,
+        MembershipState.Verified => MemberStatus.NotSet,
+        MembershipState.Active => MemberStatus.Active,
+        MembershipState.Suspended => MemberStatus.Suspended,
+        _ => MemberStatus.Banned
+    };
+
+    public bool IsVerified => _state switch
+    {
+        MembershipState.Applicant => false,
+        MembershipState.Banned => _bannedWasVerified,
+        _ => true
+    };
+
     public MemberId? VerifiedByAdminId { get; private set; }
     public DateTime? VerificationDate { get; private set; }
     public MembershipRecord? Record { get; private set; }
     public Identification? Identification { get; private set; }
     public AccessRequestStatus AccessRequestStatus { get; private set; }
     public int CommunityId { get; private set; }
+
+    private static MembershipState DeriveState(MemberStatus status, bool isVerified)
+    {
+        if (status == MemberStatus.Banned)
+            return MembershipState.Banned;
+        if (!isVerified)
+            return MembershipState.Applicant;
+        return status switch
+        {
+            MemberStatus.Active => MembershipState.Active,
+            MemberStatus.Suspended => MembershipState.Suspended,
+            MemberStatus.NotSet => MembershipState.Verified,
+            _ => MembershipState.Applicant
+        };
+    }
 
     public static Result<Member> Create(
         string firstName,
@@ -92,6 +124,9 @@ public class Member : Entity<MemberId>, IAggregateRoot
         var notDefaultResult = status.ValidateNotDefault(nameof(status));
         if (notDefaultResult.IsFailure)
             return notDefaultResult.Error;
+
+        if (status == MemberStatus.Suspended)
+            return new ValidationError(nameof(status), "A new member cannot be suspended.");
 
         return new Member(
             new MemberId(default),
@@ -152,6 +187,9 @@ public class Member : Entity<MemberId>, IAggregateRoot
         if (identification is null)
             return new ValidationError(nameof(identification), "Identification is required.");
 
+        if (_state == MembershipState.Banned)
+            return BannedError();
+
         if (AccessRequestStatus == AccessRequestStatus.Pending)
             return new DomainError(nameof(AccessRequestStatus), "Access request is already pending.");
 
@@ -165,18 +203,32 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
     public Result ApproveAccess(MemberId adminId)
     {
+        if (_state == MembershipState.Banned)
+            return BannedError();
+
         if (AccessRequestStatus != AccessRequestStatus.Pending)
             return new DomainError(nameof(AccessRequestStatus), "No pending access request to approve.");
 
         if (adminId is null)
             return new ValidationError(nameof(adminId), "Admin ID is required.");
 
+        var verifyResult = Verify(adminId);
+        if (verifyResult.IsFailure)
+            return verifyResult;
+
+        var activateResult = Activate();
+        if (activateResult.IsFailure)
+            return activateResult;
+
         AccessRequestStatus = AccessRequestStatus.Approved;
-        return Verify(adminId);
+        return Result.Success();
     }
 
     public Result DenyAccess()
     {
+        if (_state == MembershipState.Banned)
+            return BannedError();
+
         if (AccessRequestStatus != AccessRequestStatus.Pending)
             return new DomainError(nameof(AccessRequestStatus), "No pending access request to deny.");
 
@@ -186,52 +238,72 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
     public Result Verify(MemberId adminId)
     {
-        if (IsVerified)
-            return new DomainError(nameof(IsVerified), "Member is already verified.");
+        if (_state == MembershipState.Banned)
+            return BannedError();
+        if (_state != MembershipState.Applicant)
+            return new DomainError(nameof(Status), "Only an applicant can be verified.");
         if (adminId is null)
             return new ValidationError(nameof(adminId), "Admin ID is required.");
 
-        IsVerified = true;
+        _state = MembershipState.Verified;
         VerifiedByAdminId = adminId;
         VerificationDate = DateTime.UtcNow;
-        Status = MemberStatus.Active;
         AddDomainEvent(new MemberVerifiedEvent(Id, adminId, VerificationDate.Value));
+        return Result.Success();
+    }
+
+    public Result Activate()
+    {
+        if (_state == MembershipState.Banned)
+            return BannedError();
+        if (_state != MembershipState.Verified)
+            return new DomainError(nameof(Status), "Only a verified member can be activated.");
+
+        _state = MembershipState.Active;
         return Result.Success();
     }
 
     public Result Suspend()
     {
-        if (Status == MemberStatus.Suspended)
-            return new DomainError(nameof(Status), "Member is already suspended.");
+        if (_state == MembershipState.Banned)
+            return BannedError();
+        if (_state != MembershipState.Active)
+            return new DomainError(nameof(Status), "Only an active member can be suspended.");
 
-        Status = MemberStatus.Suspended;
+        _state = MembershipState.Suspended;
         return Result.Success();
     }
 
     public Result Ban()
     {
-        if (Status == MemberStatus.Banned)
-            return new DomainError(nameof(Status), "Member is already banned.");
+        if (_state == MembershipState.Banned)
+            return BannedError();
 
-        Status = MemberStatus.Banned;
+        _bannedWasVerified = IsVerified;
+        _state = MembershipState.Banned;
         return Result.Success();
     }
 
     public Result Reinstate()
     {
-        if (Status != MemberStatus.Suspended)
+        if (_state == MembershipState.Banned)
+            return BannedError();
+        if (_state != MembershipState.Suspended)
             return new DomainError(nameof(Status), "Only suspended members can be reinstated.");
 
-        Status = MemberStatus.Active;
+        _state = MembershipState.Active;
         return Result.Success();
     }
+
+    private static DomainError BannedError() =>
+        new(nameof(Status), "A banned member cannot change state.");
 
     /// <summary>Maximum fine balance a member may owe and still borrow.</summary>
     public const decimal MaxOutstandingFineBalance = 50m;
 
     public bool IsEligibleToBorrow()
     {
-        return IsVerified && Status == MemberStatus.Active;
+        return _state == MembershipState.Active;
     }
 
     public Result EnsureEligibleToBorrow(decimal outstandingFineBalance, int activeOverdueLoanCount)

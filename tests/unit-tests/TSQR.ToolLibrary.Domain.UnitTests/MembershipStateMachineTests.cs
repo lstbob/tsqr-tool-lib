@@ -1,4 +1,5 @@
 using TSQR.Common.Errors;
+using TSQR.Common.Results;
 using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
 using TSQR.ToolLibrary.Domain.Events;
 
@@ -51,7 +52,7 @@ public class MembershipStateMachineTests
     }
 
     private static Identification Id() =>
-        Identification.Create(IdentificationType.Passport, "AB123").Value;
+        Identification.Create(IdentificationType.PictureIdentification, "AB123").Value;
 
     private static Result Run(Member m, string transition) => transition switch
     {
