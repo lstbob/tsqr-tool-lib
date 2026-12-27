@@ -35,14 +35,6 @@ Feature: Actor identity comes from the token
     Then the response status is 200
     And member 106 was verified by member 103
 
-  @api @REQ-7
-  Scenario: Approve access records the token member as the admin
-    Given member 105 has a pending access request
-    And I am signed in as member 103 with the members.manage permission
-    When I approve access for member 105 and the body names admin 99
-    Then the response status is 200
-    And member 105 was verified by member 103
-
   @api @REQ-8
   Scenario: Register tool records the token member as the owner
     Given I am signed in as member 103 with the tools.manage permission
@@ -55,13 +47,17 @@ Feature: Actor identity comes from the token
     When I request member access without a token
     Then the response status is 401
 
-  @api @REQ-10
-  Scenario: Request access applies to the signed-in member
-    Given I am signed in as member 104
+  @api @REQ-7 @REQ-10
+  Scenario: Request access applies to the signed-in member and approve access records the token member
+    Given I am signed in as member 105
     When I request member access and the body names member 106
     Then the response status is 200
-    And member 104 has a pending access request
+    And member 105 has a pending access request
     And member 106 has no pending access request
+    Given I am signed in as member 103 with the members.manage permission
+    When I approve access for member 105 and the body names admin 99
+    Then the response status is 200
+    And member 105 was verified by member 103
 
   @api @REQ-11
   Scenario Outline: A token subject that is not linked to a member is forbidden
