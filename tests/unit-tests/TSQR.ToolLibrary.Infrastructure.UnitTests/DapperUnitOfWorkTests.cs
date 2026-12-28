@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper;
 
@@ -101,6 +102,7 @@ public sealed class DapperUnitOfWorkTests
     private sealed class FakeConnection(FakeFactory factory, Exception? commitError) : IDbConnection
     {
         public bool Disposed { get; private set; }
+        [AllowNull]
         public string ConnectionString { get; set; } = "";
         public int ConnectionTimeout => 0;
         public string Database => "fake";
