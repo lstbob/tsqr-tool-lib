@@ -40,8 +40,7 @@ builder.Services.AddScoped<ICurrentMemberResolver, CurrentMemberResolver>();
 
 builder.Services.AddScoped<ISqlUnitOfWork>(sp =>
     new DapperUnitOfWork(
-        sp.GetRequiredService<IDbConnectionFactory>(),
-        sp.GetRequiredService<ISqlDialect>()));
+        sp.GetRequiredService<IDbConnectionFactory>()));
 
 // The application layer depends only on IUnitOfWork (from the Domain). Register
 // the same Dapper adapter against IUnitOfWork so DomainEventOrchestrator can

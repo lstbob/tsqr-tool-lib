@@ -4,8 +4,7 @@ using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Abstractions;
 namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper;
 
 public sealed class DapperUnitOfWork(
-    IDbConnectionFactory connectionFactory,
-    ISqlDialect dialect) : ISqlUnitOfWork, IDisposable
+    IDbConnectionFactory connectionFactory) : ISqlUnitOfWork, IDisposable
 {
     private IDbConnection _connection = null!;
     private IDbTransaction? _transaction;
@@ -32,31 +31,31 @@ public sealed class DapperUnitOfWork(
         _connectionAdapter = new DapperConnection(_connection, _transaction);
     }
 
-    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        const int maxAttempts = 3;
-        const int delayMs = 100;
+        var transaction = _transaction;
+        if (transaction is null)
+            return Task.FromResult(0);
 
-        for (int attempt = 1; ; attempt++)
+        _transaction = null;
+        var committed = false;
+        try
         {
-            if (_transaction is null)
-                EnsureConnection();
-
-            try
+            transaction.Commit();
+            committed = true;
+            _connectionAdapter = new DapperConnection(_connection, null);
+            return Task.FromResult(0);
+        }
+        finally
+        {
+            if (!committed)
+                try { transaction.Rollback(); } catch { }
+            transaction.Dispose();
+            if (!committed)
             {
-                _transaction!.Commit();
-                _transaction.Dispose();
-                _transaction = null;
-                _connectionAdapter = new DapperConnection(_connection, null);
-                return 0;
-            }
-            catch (Exception ex) when (attempt < maxAttempts && dialect.IsTransient(ex))
-            {
-                try { _transaction?.Rollback(); } catch { }
-                _transaction?.Dispose();
-                _transaction = null;
+                _connection?.Dispose();
+                _connection = null!;
                 _connectionAdapter = null;
-                await Task.Delay(delayMs * attempt, cancellationToken);
             }
         }
     }
