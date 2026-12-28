@@ -14,10 +14,10 @@ public class ReservationExpiryServiceTests
     public async Task Runs_process_manager_once_per_interval_on_fake_time_provider()
     {
         var run = new RunCounter();
-        var time = new FakeTimeProvider();
+        var time = new TimerSignalTimeProvider();
         using var service = Create(run, time, TimeSpan.FromMinutes(5), new RecordingLogger<ReservationExpiryService>());
         await service.StartAsync(CancellationToken.None);
-        await Task.Delay(100);
+        await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(30));
 
         time.Advance(TimeSpan.FromMinutes(5));
         await run.WaitForAsync(1);
@@ -34,11 +34,11 @@ public class ReservationExpiryServiceTests
     public async Task Keeps_ticking_after_a_run_throws()
     {
         var run = new RunCounter { ThrowOnRun = 1 };
-        var time = new FakeTimeProvider();
+        var time = new TimerSignalTimeProvider();
         var logger = new RecordingLogger<ReservationExpiryService>();
         using var service = Create(run, time, TimeSpan.FromMinutes(1), logger);
         await service.StartAsync(CancellationToken.None);
-        await Task.Delay(100);
+        await time.TimerCreated.WaitAsync(TimeSpan.FromSeconds(30));
 
         time.Advance(TimeSpan.FromMinutes(1));
         await run.WaitForAsync(1);
@@ -104,6 +104,20 @@ public class ReservationExpiryServiceTests
             time,
             Options.Create(new ReservationExpiryOptions { Interval = interval }),
             logger);
+    }
+
+    private sealed class TimerSignalTimeProvider : FakeTimeProvider
+    {
+        private readonly TaskCompletionSource created = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task TimerCreated => created.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            created.TrySetResult();
+            return timer;
+        }
     }
 
     private sealed class RunCounter
