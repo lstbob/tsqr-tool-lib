@@ -43,6 +43,12 @@ public class Member : Entity<MemberId>, IAggregateRoot
     public int Age { get; }
     public string Address { get; }
     public string Email { get; }
+
+    public string TypedFullName => string.Join(
+        ' ',
+        new[] { FirstName, MiddleName, LastName }
+            .Select(part => part?.Trim() ?? "")
+            .Where(part => part.Length > 0));
     public string PhoneNumber { get; }
     private MembershipState _state;
     private bool _bannedWasVerified;
@@ -105,10 +111,6 @@ public class Member : Entity<MemberId>, IAggregateRoot
         if (lastNameResult.IsFailure)
             return lastNameResult.Error;
 
-        var addressResult = address.Validate(nameof(address));
-        if (addressResult.IsFailure)
-            return addressResult.Error;
-
         var emailResult = email.Validate(nameof(email));
         if (emailResult.IsFailure)
             return emailResult.Error;
@@ -134,7 +136,7 @@ public class Member : Entity<MemberId>, IAggregateRoot
             middleName,
             lastNameResult.Value,
             age,
-            addressResult.Value,
+            address?.Trim() ?? "",
             emailResult.Value,
             phoneResult.Value,
             status,

@@ -29,16 +29,18 @@ public sealed class GetMaintenanceHandler(ISqlUnitOfWork uow, ICurrentCommunity 
         const string sql = """
             SELECT mr.Id, mr.ItemId, i.SerialNumber AS ItemSerialNumber,
                    t.Model AS ToolModel, mr.ReportedById,
-                   (rm.LastName || ', ' || rm.FirstName) AS ReportedByName,
+                   rmd.FullName AS ReportedByName,
                    mr.ReportedDate, mr.Description, mr.Status,
                    mr.CompletedById,
-                   (cm.LastName || ', ' || cm.FirstName) AS CompletedByName,
+                   cmd.FullName AS CompletedByName,
                    mr.CompletedDate, mr.ResultingCondition
             FROM MaintenanceRecords mr
             JOIN InventoryItems i ON i.Id = mr.ItemId
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members rm ON rm.Id = mr.ReportedById AND rm.CommunityId = mr.CommunityId
+            LEFT JOIN MemberDisplayNames rmd ON rmd.MemberId = rm.Id
             LEFT JOIN Members cm ON cm.Id = mr.CompletedById AND cm.CommunityId = mr.CommunityId
+            LEFT JOIN MemberDisplayNames cmd ON cmd.MemberId = cm.Id
             """;
         var pagedSql = $"{sql}{whereSql} ORDER BY mr.ReportedDate DESC LIMIT @PageSize OFFSET @Offset";
 

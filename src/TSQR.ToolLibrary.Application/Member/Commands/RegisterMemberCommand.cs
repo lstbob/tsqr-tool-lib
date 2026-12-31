@@ -1,3 +1,4 @@
+using TSQR.ToolLibrary.Application.Member.Names;
 using MemberAgg = TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.Member;
 
 namespace TSQR.ToolLibrary.Application.Member.Commands;
@@ -16,7 +17,8 @@ public record RegisterMemberCommand(
 public class RegisterMemberCommandHandler(
     IRepository<MemberAgg, MemberId> memberRepository,
     ICurrentCommunity currentCommunity,
-    DomainEventOrchestrator orchestrator)
+    DomainEventOrchestrator orchestrator,
+    IMemberNameWriter? memberNameWriter = null)
     : IInteractor<RegisterMemberCommand, Result<MemberId>>
 {
     public async Task<Result<MemberId>> ExecuteAsync(RegisterMemberCommand command, CancellationToken cancellationToken)
@@ -38,6 +40,8 @@ public class RegisterMemberCommandHandler(
 
         var member = memberResult.Value;
         await memberRepository.AddAsync(member, cancellationToken);
+        if (memberNameWriter is not null)
+            await memberNameWriter.SaveTypedNameAsync(member.Id, member.TypedFullName, cancellationToken);
         await orchestrator.SaveEntitiesAsync(member, cancellationToken);
 
         return member.Id;
