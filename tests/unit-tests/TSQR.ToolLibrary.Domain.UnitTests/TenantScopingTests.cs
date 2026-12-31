@@ -4,6 +4,7 @@ using TSQR.ToolLibrary.Application;
 using TSQR.ToolLibrary.Application.Inventory.Commands;
 using TSQR.ToolLibrary.Application.Loan.Commands;
 using TSQR.ToolLibrary.Application.Member.Commands;
+using TSQR.ToolLibrary.Application.Member.Names;
 using TSQR.ToolLibrary.Application.Reservation.Commands;
 using TSQR.ToolLibrary.Application.Tool.Commands;
 using TSQR.ToolLibrary.Domain.Aggregates.InventoryAggregate;
@@ -32,7 +33,8 @@ public sealed class TenantScopingTests
         var handler = new RegisterMemberCommandHandler(
             memberRepository: members,
             currentCommunity: new FakeCurrentCommunity(CommunityB),
-            orchestrator: NewOrchestrator(new CountingUnitOfWork(), new RecordingEventDispatcher()));
+            orchestrator: NewOrchestrator(new CountingUnitOfWork(), new RecordingEventDispatcher()),
+            memberNameWriter: new NoopMemberNameWriter());
 
         var result = await handler.ExecuteAsync(
             new RegisterMemberCommand(
@@ -449,5 +451,11 @@ public sealed class TenantScopingTests
             InventoryItemId itemId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<Loan?>(null);
+    }
+
+    private sealed class NoopMemberNameWriter : IMemberNameWriter
+    {
+        public Task SaveTypedNameAsync(MemberId memberId, string fullName, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

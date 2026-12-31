@@ -60,6 +60,22 @@ public sealed class DapperUnitOfWork(
         }
     }
 
+    public Task RollbackAsync(CancellationToken cancellationToken = default)
+    {
+        var transaction = _transaction;
+        _transaction = null;
+        if (transaction is not null)
+        {
+            try { transaction.Rollback(); } catch { }
+            transaction.Dispose();
+        }
+
+        _connection?.Dispose();
+        _connection = null!;
+        _connectionAdapter = null;
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         if (!_disposed)

@@ -16,10 +16,11 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
     {
         const string baseSql = """
             SELECT m.Id, m.FirstName, m.MiddleName, m.LastName,
-                   (m.LastName || ', ' || m.FirstName) AS FullName,
+                   md.FullName AS FullName,
                    m.Age, m.Email, m.PhoneNumber, m.Status, m.IsVerified,
                    m.MembershipType, m.StartDate, m.EndDate
             FROM Members m
+            JOIN MemberDisplayNames md ON md.MemberId = m.Id
             WHERE m.CommunityId = @CommunityId
             """;
         var where = new List<string>();
@@ -30,7 +31,7 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
         if (!string.IsNullOrWhiteSpace(q.Search))
         {
             var like = $"%{q.Search.ToLowerInvariant()}%";
-            where.Add("(LOWER(m.FirstName) LIKE @Search OR LOWER(m.LastName) LIKE @Search OR LOWER(m.Email) LIKE @Search)");
+            where.Add("(LOWER(md.FullName) LIKE @Search OR LOWER(m.Email) LIKE @Search)");
             args.Add("Search", like);
         }
         if (q.Status is > 0)
@@ -39,9 +40,9 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
             args.Add("Status", q.Status);
         }
         var whereSql = where.Count > 0 ? " AND " + string.Join(" AND ", where) : "";
-        var countSql = $"SELECT COUNT(*) FROM Members m WHERE m.CommunityId = @CommunityId{whereSql}";
+        var countSql = $"SELECT COUNT(*) FROM Members m JOIN MemberDisplayNames md ON md.MemberId = m.Id WHERE m.CommunityId = @CommunityId{whereSql}";
         var total = await uow.Connection.ExecuteScalarAsync<int>(countSql, args);
-        var sql = $"{baseSql}{whereSql} ORDER BY m.LastName, m.FirstName LIMIT @PageSize OFFSET @Offset";
+        var sql = $"{baseSql}{whereSql} ORDER BY md.FullName, m.Id LIMIT @PageSize OFFSET @Offset";
         var rows = await uow.Connection.QueryAsync<MemberRow>(sql, args);
         var items = rows.Select(r => new MemberListItem(
             r.Id, r.FirstName, r.MiddleName, r.LastName, r.FullName, r.Age, r.Email, r.PhoneNumber,
@@ -65,7 +66,7 @@ public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow, ICurrentCommunity c
     public async Task<MemberDetail?> ExecuteAsync(GetMemberByIdQuery q, CancellationToken ct = default)
     {
         var r = await uow.Connection.QuerySingleOrDefaultAsync<MemberRow>(
-            "SELECT Id, FirstName, MiddleName, LastName, (LastName || ', ' || FirstName) AS FullName, Age, Address, Email, PhoneNumber, Status, IsVerified, VerifiedByAdminId, VerificationDate, MembershipType, StartDate, EndDate, AccessRequestStatus FROM Members WHERE Id = @Id AND CommunityId = @CommunityId",
+            "SELECT m.Id, m.FirstName, m.MiddleName, m.LastName, md.FullName AS FullName, m.Age, m.Address, m.Email, m.PhoneNumber, m.Status, m.IsVerified, m.VerifiedByAdminId, m.VerificationDate, m.MembershipType, m.StartDate, m.EndDate, m.AccessRequestStatus FROM Members m JOIN MemberDisplayNames md ON md.MemberId = m.Id WHERE m.Id = @Id AND m.CommunityId = @CommunityId",
             new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
         if (r is null)
             return null;
@@ -108,12 +109,13 @@ public sealed class GetReservationsHandler(ISqlUnitOfWork uow, ICurrentCommunity
         var sql = $"""
             SELECT r.Id, r.ItemId, i.SerialNumber AS ItemSerialNumber,
                    t.Model AS ToolModel, r.MemberId,
-                   (m.LastName || ', ' || m.FirstName) AS MemberName,
+                   md.FullName AS MemberName,
                    r.ReservationDate, r.ExpiryDate, r.Status, r.IsConfirmed, r.QueuePosition
             FROM Reservations r
             JOIN InventoryItems i ON i.Id = r.ItemId
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members m ON m.Id = r.MemberId AND m.CommunityId = r.CommunityId
+            LEFT JOIN MemberDisplayNames md ON md.MemberId = m.Id
             {whereSql}
             ORDER BY r.ReservationDate DESC
             LIMIT @PageSize OFFSET @Offset
@@ -141,12 +143,13 @@ public sealed class GetReservationByIdHandler(ISqlUnitOfWork uow, ICurrentCommun
         const string sql = """
             SELECT r.Id, r.ItemId, i.SerialNumber AS ItemSerialNumber,
                    t.Model AS ToolModel, r.MemberId,
-                   (m.LastName || ', ' || m.FirstName) AS MemberName,
+                   md.FullName AS MemberName,
                    r.ReservationDate, r.ExpiryDate, r.Status, r.IsConfirmed, r.QueuePosition
             FROM Reservations r
             JOIN InventoryItems i ON i.Id = r.ItemId
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members m ON m.Id = r.MemberId AND m.CommunityId = r.CommunityId
+            LEFT JOIN MemberDisplayNames md ON md.MemberId = m.Id
             WHERE r.Id = @Id AND r.CommunityId = @CommunityId
             """;
         var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
@@ -190,15 +193,17 @@ public sealed class GetInventoryHandler(ISqlUnitOfWork uow, ICurrentCommunity cu
                    CASE t.ToolType WHEN 1 THEN 'Hand Tool' WHEN 2 THEN 'Power Tool' WHEN 3 THEN 'Gardening Tool'
                        WHEN 4 THEN 'Construction Tool' WHEN 5 THEN 'Specialty Tool' ELSE 'Other' END AS ToolTypeName,
                    i.OriginalOwnerId,
-                   (om.LastName || ', ' || om.FirstName) AS OriginalOwnerName,
+                   omd.FullName AS OriginalOwnerName,
                    i.InitialAcquisitionDate, i.SerialNumber, i.Status, i.Condition,
                    i.CurrentHolderId,
-                   (cm.LastName || ', ' || cm.FirstName) AS CurrentHolderName,
+                   cmd.FullName AS CurrentHolderName,
                    i.LastBorrowedDate, i.LoanCount, i.IsUnderRepair
             FROM InventoryItems i
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members om ON om.Id = i.OriginalOwnerId AND om.CommunityId = i.CommunityId
+            LEFT JOIN MemberDisplayNames omd ON omd.MemberId = om.Id
             LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId AND cm.CommunityId = i.CommunityId
+            LEFT JOIN MemberDisplayNames cmd ON cmd.MemberId = cm.Id
             """;
         var pagedSql = $"{fixedSql}{whereSql} ORDER BY i.Id LIMIT @PageSize OFFSET @Offset";
 
@@ -233,15 +238,17 @@ public sealed class GetInventoryByIdHandler(ISqlUnitOfWork uow, ICurrentCommunit
                    CASE t.ToolType WHEN 1 THEN 'Hand Tool' WHEN 2 THEN 'Power Tool' WHEN 3 THEN 'Gardening Tool'
                        WHEN 4 THEN 'Construction Tool' WHEN 5 THEN 'Specialty Tool' ELSE 'Other' END AS ToolTypeName,
                    i.OriginalOwnerId,
-                   (om.LastName || ', ' || om.FirstName) AS OriginalOwnerName,
+                   omd.FullName AS OriginalOwnerName,
                    i.InitialAcquisitionDate, i.SerialNumber, i.Status, i.Condition,
                    i.CurrentHolderId,
-                   (cm.LastName || ', ' || cm.FirstName) AS CurrentHolderName,
+                   cmd.FullName AS CurrentHolderName,
                    i.LastBorrowedDate, i.LoanCount, i.IsUnderRepair
             FROM InventoryItems i
             JOIN Tools t ON t.Id = i.ToolId
             LEFT JOIN Members om ON om.Id = i.OriginalOwnerId AND om.CommunityId = i.CommunityId
+            LEFT JOIN MemberDisplayNames omd ON omd.MemberId = om.Id
             LEFT JOIN Members cm ON cm.Id = i.CurrentHolderId AND cm.CommunityId = i.CommunityId
+            LEFT JOIN MemberDisplayNames cmd ON cmd.MemberId = cm.Id
             WHERE i.Id = @Id AND i.CommunityId = @CommunityId
             """;
         var r = await uow.Connection.QuerySingleOrDefaultAsync<Row>(sql, new { q.Id, CommunityId = currentCommunity.CommunityId.Value });

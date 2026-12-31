@@ -1,0 +1,22 @@
+# Requirements
+
+- REQ-1 (event): When the Tool Library service receives a UserRegistered event for a user that has no UserNames row, the Tool Library service shall add a UserNames row with the trimmed FullName of the event and NameVersion 0.
+- REQ-2 (unwanted): If the Tool Library service receives a UserRegistered event for a user that already has a UserNames row, then the Tool Library service shall leave that row unchanged.
+- REQ-3 (ubiquitous): The Tool Library service shall store no email address from a UserRegistered event.
+- REQ-4 (event): When the Tool Library service receives a UserNameChanged event for a user that has no UserNames row, the Tool Library service shall add a UserNames row with the FullName and NameVersion of the event.
+- REQ-5 (event): When the Tool Library service receives a UserNameChanged event whose NameVersion is higher than the stored NameVersion of the user, the Tool Library service shall replace the stored FullName and NameVersion with those of the event.
+- REQ-6 (unwanted): If the Tool Library service receives a UserNameChanged event whose NameVersion is not higher than the stored NameVersion of the user, then the Tool Library service shall leave the UserNames row unchanged.
+- REQ-7 (unwanted): If an integration event arrives whose event id processed_integration_events already holds for the consumer tsqr-tool-lib, then the Tool Library service shall acknowledge it without changing UserNames.
+- REQ-8 (event): When staff register a member, the Tool Library service shall write the typed first, middle and last name, trimmed and joined with one space without empty parts, to MemberNames in the same transaction as the Members row.
+- REQ-9 (ubiquitous): The Tool Library service shall read every member name in the member, reservation, inventory, loan and maintenance lists and details from the view MemberDisplayNames.
+- REQ-10 (state): While a member is linked to an account that has a non-empty name in UserNames, the Tool Library service shall show that name as the member name.
+- REQ-11 (state): While a member has no account name and has a typed name in MemberNames, the Tool Library service shall show the typed name as the member name.
+- REQ-12 (state): While a member has neither an account name nor a typed name, the Tool Library service shall show the first, middle and last name of the Members row joined with one space as the member name.
+- REQ-13 (event): When a UserNameChanged event with a higher NameVersion is stored for a linked account, the Tool Library service shall show the new name for that member in the lists.
+- REQ-14 (event): When staff search the member list, the Tool Library service shall match the search text case-insensitively against the member display name or the email.
+- REQ-15 (ubiquitous): The Tool Library service shall sort the member list by the member display name and then by member id.
+- REQ-16 (event): When staff register a member without age and address, the Tool Library service shall register the member with age 0 and an empty address.
+- REQ-17 (ubiquitous): The Tool Library service shall keep the fields firstName, middleName, lastName, fullName, age and address in the member API responses.
+- REQ-18 (optional): Where RabbitMq:Host is configured, the Tool Library service shall consume UserRegistered and UserNameChanged as the consumer tsqr-tool-lib.
+- REQ-19 (unwanted): If RabbitMq:Host is not configured, then the Tool Library service shall start without an integration event consumer.
+- REQ-20 (ubiquitous): The Tool Library service shall keep the docker init script aligned with the deploy schema by defining MemberAccounts, UserNames, MemberNames, processed_integration_events and the view MemberDisplayNames idempotently.

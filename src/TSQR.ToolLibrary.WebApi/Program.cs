@@ -16,6 +16,9 @@ using TSQR.ToolLibrary.WebApi.Queries;
 using TSQR.ToolLibrary.WebApi.Scheduling;
 using TSQR.ToolLibrary.Application.Reservation.Expiry;
 using TSQR.ToolLibrary.Application.Member.Accounts;
+using TSQR.ToolLibrary.Application.IntegrationEvents.Inbound;
+using TSQR.ToolLibrary.Application.Member.Names;
+using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Inbox;
 using TSQR.ToolLibrary.WebApi.Security;
 
 TypeHandlerRegistrations.EnsureRegistered();
@@ -73,6 +76,10 @@ builder.Services.AddScoped<IToolRepository, ToolRepository>();
 builder.Services.AddScoped<IRepository<Tool, ToolId>>(sp => sp.GetRequiredService<IToolRepository>());
 builder.Services.AddScoped<IToolQueries, ToolQueries>();
 builder.Services.AddScoped<IMemberAccountRepository, MemberAccountRepository>();
+builder.Services.AddScoped<IMemberNameWriter, MemberNameWriter>();
+builder.Services.AddScoped<IUserNameStore, DapperUserNameStore>();
+builder.Services.AddScoped<IInboxStore, DapperInboxStore>();
+builder.Services.AddScoped<IInboxUnitOfWork, SqlInboxUnitOfWork>();
 builder.Services.AddScoped<IManufacturerLookup, ManufacturerLookup>();
 builder.Services.AddScoped<IPolicyRepository, DapperPolicyRepository>();
 builder.Services.AddScoped<IRepository<Policy, PolicyId>>(sp => sp.GetRequiredService<IPolicyRepository>());
@@ -87,6 +94,12 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["RabbitMq:Host"]))
     builder.Services.Remove(builder.Services.Single(d =>
         d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(RabbitMqExchangeInitializer)));
     builder.Services.AddHostedService<ResilientRabbitMqExchangeInitializer>();
+    builder.Services.AddTsqrIntegrationEventConsumer(builder.Configuration);
+    builder.Services.AddIntegrationEventHandler<UserRegistered, UserRegisteredHandler>();
+    builder.Services.AddIntegrationEventHandler<UserNameChanged, UserNameChangedHandler>();
+    builder.Services.Remove(builder.Services.Single(d =>
+        d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(IntegrationEventConsumerService)));
+    builder.Services.AddHostedService<ResilientIntegrationEventConsumer>();
 }
 
 builder.Services.AddHostedService<OutboxPublisherService>();
