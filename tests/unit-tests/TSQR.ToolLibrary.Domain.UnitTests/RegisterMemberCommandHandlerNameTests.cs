@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using TSQR.Common.Events;
 using TSQR.ToolLibrary.Application;
+using TSQR.ToolLibrary.Application.Security;
 using TSQR.ToolLibrary.Application.Member.Commands;
 using TSQR.ToolLibrary.Application.Member.Names;
 using TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate;
