@@ -122,11 +122,6 @@ public class MemberBorrowingEligibilityTests
         bool isVerified = true) =>
         Member.Create(
             new MemberId(1),
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             status,

@@ -336,8 +336,6 @@ public sealed class TenantIsolationIntegrationTests(ToolLibraryApiFixture fixtur
         FirstName = "Ida",
         MiddleName = "Tenant",
         LastName = "Tester",
-        Age = 30,
-        Address = "1 Test Street, Testville",
         Email = email,
         PhoneNumber = "555-0199",
         Status = 1,

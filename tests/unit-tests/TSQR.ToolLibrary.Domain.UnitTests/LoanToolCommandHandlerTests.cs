@@ -282,11 +282,6 @@ public class LoanToolCommandHandlerTests
     private static Member MakeMember(MemberStatus status = MemberStatus.Active) =>
         Member.Create(
             BorrowerId,
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             status,

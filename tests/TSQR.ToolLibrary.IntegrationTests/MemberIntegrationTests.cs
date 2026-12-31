@@ -20,8 +20,6 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
                 FirstName = "Ida",
                 MiddleName = "Integration",
                 LastName = "Tester",
-                Age = 30,
-                Address = "1 Test Street, Testville",
                 Email = email,
                 PhoneNumber = "555-0199",
                 Status = 1,
@@ -31,10 +29,12 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
         var memberId = ReadId(await ReadJsonAsync(response));
 
         var status = await Database.ScalarAsync<int>(
-            "SELECT Status FROM Members WHERE Id = @id AND Email = @email AND LastName = 'Tester'",
+            "SELECT Status FROM Members WHERE Id = @id AND Email = @email",
             ("id", memberId),
             ("email", email));
         Assert.Equal(1, status);
+        Assert.Equal("Ida Integration Tester", await Database.ScalarAsync<string>(
+            "SELECT FullName FROM MemberNames WHERE MemberId = @id", ("id", memberId)));
     }
 
     [Fact]
@@ -155,8 +155,6 @@ public sealed class MemberIntegrationTests(ToolLibraryApiFixture fixture) : ApiT
                 FirstName = "Ida",
                 MiddleName = "Integration",
                 LastName = "Tester",
-                Age = 30,
-                Address = "1 Test Street, Testville",
                 Email = $"it-{Guid.NewGuid():N}@example.test",
                 PhoneNumber = "555-0199",
                 Status = 1,

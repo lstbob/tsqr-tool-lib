@@ -25,11 +25,6 @@ public class DomainEventOrchestratorTests
     {
         var member = Member.Create(
             new MemberId(1),
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             MemberStatus.Active,
@@ -40,11 +35,6 @@ public class DomainEventOrchestratorTests
 
         var admin = Member.Create(
             new MemberId(2),
-            "Bob",
-            "",
-            "Admin",
-            40,
-            "2 Main St",
             "bob@example.com",
             "555-0200",
             MemberStatus.Active,

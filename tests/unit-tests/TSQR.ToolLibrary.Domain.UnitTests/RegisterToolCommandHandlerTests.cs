@@ -78,11 +78,6 @@ public class RegisterToolCommandHandlerTests
     private static Member MakeOwner() =>
         Member.Create(
             OwnerId,
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             MemberStatus.Active,
