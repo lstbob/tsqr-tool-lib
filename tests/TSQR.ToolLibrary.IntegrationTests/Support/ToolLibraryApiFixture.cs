@@ -33,6 +33,13 @@ public sealed class ToolLibraryApiFixture : IAsyncLifetime
         foreach (var script in InitScripts.Find())
             await RunScriptAsync(script);
 
+        await _container.ExecScriptAsync(
+            "CREATE TABLE IF NOT EXISTS \"_SchemaVersions\" (schemaversionsid SERIAL PRIMARY KEY, "
+            + "scriptname VARCHAR(255) NOT NULL UNIQUE, applied TIMESTAMP NOT NULL DEFAULT now());");
+
+        foreach (var migration in InitScripts.FindMigrations())
+            await RunScriptAsync(migration);
+
         var connectionString = _container.GetConnectionString();
         Database = new TestDatabase(connectionString);
         await EnsureSeedRowsAsync();

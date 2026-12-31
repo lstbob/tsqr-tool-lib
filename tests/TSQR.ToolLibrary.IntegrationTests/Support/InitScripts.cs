@@ -15,6 +15,25 @@ internal static class InitScripts
             .ToList();
     }
 
+    public static IReadOnlyList<string> FindMigrations()
+    {
+        var directory = Path.GetFullPath(Path.Combine(FindInfraDirectory(), "..", "migrations", "tsqr_tool_library"));
+        if (!Directory.Exists(directory))
+            return [];
+
+        var baseline = Path.Combine(directory, "baseline.txt");
+        var applied = File.Exists(baseline)
+            ? File.ReadAllLines(baseline).Select(line => line.Trim()).Where(line => line.Length > 0).ToHashSet(StringComparer.Ordinal)
+            : [];
+
+        return Directory
+            .GetFiles(directory, "*.sql")
+            .Where(path => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path), "^[0-9]{4}_.*\\.sql$"))
+            .Where(path => !applied.Contains(Path.GetFileName(path)))
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .ToList();
+    }
+
     private static string FindInfraDirectory()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable(InfraDirVariable);
