@@ -34,6 +34,23 @@ public sealed class JsonSteps(ToolLibraryApi api)
         Assert.True(found, $"The array at \"{jsonPath}\" has no item where \"{property}\" is \"{value}\".");
     }
 
+    [Then("the response JSON does not have {string}")]
+    public void ThenTheResponseJsonDoesNotHave(string jsonPath)
+    {
+        Assert.False(JsonValues.TryResolve(api.ParseBody(), jsonPath, out _), $"The response JSON has a value at \"{jsonPath}\".");
+    }
+
+    [Then("the response JSON {string} has no item with {string}")]
+    public void ThenTheResponseJsonHasNoItemWith(string jsonPath, string property)
+    {
+        var element = Resolve(jsonPath);
+        Assert.Equal(System.Text.Json.JsonValueKind.Array, element.ValueKind);
+        Assert.NotEqual(0, element.GetArrayLength());
+        var offender = element.EnumerateArray().Any(item =>
+            item.ValueKind == System.Text.Json.JsonValueKind.Object && item.TryGetProperty(property, out _));
+        Assert.False(offender, $"An item in \"{jsonPath}\" has the property \"{property}\".");
+    }
+
     private System.Text.Json.JsonElement Resolve(string jsonPath)
     {
         Assert.True(JsonValues.TryResolve(api.ParseBody(), jsonPath, out var element), $"The response JSON has no value at \"{jsonPath}\".");

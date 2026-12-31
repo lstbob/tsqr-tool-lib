@@ -339,13 +339,11 @@ public class AggregateDomainEventTests
     private static (Member member, Member admin) MakeMemberAndAdmin()
     {
         var member = Member.Create(
-            new MemberId(1), "Alice", "", "Smith", 30, "1 Main St",
-            "alice@example.com", "555-0100", MemberStatus.Active,
+            new MemberId(1), "alice@example.com", "555-0100", MemberStatus.Active,
             isVerified: false, verifiedByAdminId: null, verificationDate: null);
 
         var admin = Member.Create(
-            new MemberId(2), "Bob", "", "Admin", 40, "2 Main St",
-            "bob@example.com", "555-0200", MemberStatus.Active,
+            new MemberId(2), "bob@example.com", "555-0200", MemberStatus.Active,
             isVerified: false, verifiedByAdminId: null, verificationDate: null);
 
         return (member, admin);

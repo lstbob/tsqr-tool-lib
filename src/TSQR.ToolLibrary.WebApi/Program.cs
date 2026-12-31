@@ -24,6 +24,7 @@ using TSQR.ToolLibrary.WebApi.Security;
 TypeHandlerRegistrations.EnsureRegistered();
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseDefaultServiceProvider(options => options.ValidateOnBuild = true);
 
 builder.AddTsqrApiDefaults(options =>
 {

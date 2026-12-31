@@ -48,16 +48,9 @@ public class MemberStateTransitionTests
     internal static Member Load(
         MemberStatus status,
         bool isVerified,
-        AccessRequestStatus access = AccessRequestStatus.NotSet,
-        string firstName = "Alice",
-        string address = "1 Main St") =>
+        AccessRequestStatus access = AccessRequestStatus.NotSet) =>
         Member.Create(
             new MemberId(1),
-            firstName,
-            "Q",
-            "Smith",
-            30,
-            address,
             "alice@example.com",
             "555-0100",
             status,
@@ -105,7 +98,7 @@ public class MemberStateTransitionTests
 
     private static Member NewMember(MemberStatus status, out Result<Member> result)
     {
-        result = Member.Create("Alice", "", "Smith", 30, "1 Main St", "alice@example.com", "555-0100", status, communityId: 1);
+        result = Member.Create("alice@example.com", "555-0100", status, communityId: 1);
         return result.IsSuccess ? result.Value : null!;
     }
 
@@ -278,19 +271,14 @@ public class MemberStateTransitionTests
     [Fact]
     public void Transitions_do_not_change_the_person_data()
     {
-        var member = Load(MemberStatus.Active, true, firstName: "Alice", address: "1 Main St");
+        var member = Load(MemberStatus.Active, true);
 
         Assert.True(member.Suspend().IsSuccess);
         Assert.True(member.Reinstate().IsSuccess);
         Assert.True(member.Ban().IsSuccess);
 
-        Assert.Equal("Alice", member.FirstName);
-        Assert.Equal("Q", member.MiddleName);
-        Assert.Equal("Smith", member.LastName);
-        Assert.Equal(30, member.Age);
-        Assert.Equal("1 Main St", member.Address);
-        Assert.Equal("alice@example.com", member.Email);
-        Assert.Equal("555-0100", member.PhoneNumber);
+        Assert.Equal("alice@example.com", member.Email.Value);
+        Assert.Equal("555-0100", member.PhoneNumber.Value);
     }
 
     [Fact]
@@ -305,11 +293,6 @@ public class MemberStateTransitionTests
     private static Member MakeMember(MemberStatus status) =>
         Member.Create(
             new MemberId(1),
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             status,

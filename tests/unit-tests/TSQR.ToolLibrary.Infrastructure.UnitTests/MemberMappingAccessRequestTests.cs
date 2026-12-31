@@ -11,8 +11,7 @@ public sealed class MemberMappingAccessRequestTests
 
     private static Member NewMember() =>
         Member.Create(
-            new MemberId(7), "Ida", "Integration", "Tester", 30, "1 Test Street, Testville",
-            "ida@example.test", "555-0199", MemberStatus.Active, false, null, null);
+            new MemberId(7), "ida@example.test", "555-0199", MemberStatus.Active, false, null, null);
 
     private static Member MemberWithPictureRequest()
     {
@@ -134,11 +133,6 @@ public sealed class MemberMappingAccessRequestTests
             var values = new Dictionary<string, object?>
             {
                 ["Id"] = new MemberId(7),
-                ["FirstName"] = "Ida",
-                ["MiddleName"] = "Integration",
-                ["LastName"] = "Tester",
-                ["Age"] = 30,
-                ["Address"] = "1 Test Street, Testville",
                 ["Email"] = "ida@example.test",
                 ["PhoneNumber"] = "555-0199",
                 ["Status"] = MemberStatus.Active,

@@ -5,11 +5,6 @@ namespace TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper.Mappings
 internal sealed record MemberRow
 {
     public MemberId Id { get; init; } = null!;
-    public string FirstName { get; init; } = null!;
-    public string MiddleName { get; init; } = null!;
-    public string LastName { get; init; } = null!;
-    public int Age { get; init; }
-    public string Address { get; init; } = null!;
     public string Email { get; init; } = null!;
     public string PhoneNumber { get; init; } = null!;
     public MemberStatus Status { get; init; }
@@ -27,11 +22,6 @@ internal sealed record MemberRow
 }
 
 internal sealed record MemberInsertDto(
-    string FirstName,
-    string MiddleName,
-    string LastName,
-    int Age,
-    string Address,
     string Email,
     string PhoneNumber,
     MemberStatus Status,
@@ -48,11 +38,6 @@ internal sealed record MemberInsertDto(
 
 internal sealed record MemberUpdateDto(
     int Id,
-    string FirstName,
-    string MiddleName,
-    string LastName,
-    int Age,
-    string Address,
     string Email,
     string PhoneNumber,
     MemberStatus Status,
@@ -73,11 +58,11 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
     public string TableName => "Members";
 
     public string InsertSql =>
-        @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber,
+        @"INSERT INTO Members (Email, PhoneNumber,
                 Status, IsVerified, VerifiedByAdminId, VerificationDate,
                 MembershipType, StartDate, EndDate, CommunityId,
                 AccessRequestStatus, IdentificationType, IdentificationReference)
-          VALUES (@FirstName, @MiddleName, @LastName, @Age, @Address, @Email, @PhoneNumber,
+          VALUES (@Email, @PhoneNumber,
                 @Status, @IsVerified, @VerifiedByAdminId, @VerificationDate,
                 @MembershipType, @StartDate, @EndDate, @CommunityId,
                 @AccessRequestStatus, @IdentificationType, @IdentificationReference)
@@ -85,8 +70,7 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
 
     public string UpdateSql =>
         @"UPDATE Members
-          SET FirstName = @FirstName, MiddleName = @MiddleName, LastName = @LastName,
-              Age = @Age, Address = @Address, Email = @Email, PhoneNumber = @PhoneNumber,
+          SET Email = @Email, PhoneNumber = @PhoneNumber,
               Status = @Status, IsVerified = @IsVerified,
               VerifiedByAdminId = @VerifiedByAdminId, VerificationDate = @VerificationDate,
               MembershipType = @MembershipType, StartDate = @StartDate, EndDate = @EndDate,
@@ -102,7 +86,7 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
     public async Task<Member?> GetByIdAsync(ISqlConnection db, MemberId id, int communityId)
     {
         var row = await db.QuerySingleOrDefaultAsync<MemberRow>(
-            @"SELECT Id, FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber,
+            @"SELECT Id, Email, PhoneNumber,
                      Status, IsVerified, VerifiedByAdminId, VerificationDate,
                      MembershipType, StartDate, EndDate, CommunityId,
                      AccessRequestStatus, IdentificationType, IdentificationReference,
@@ -123,11 +107,6 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
 
         var member = Member.Create(
             row.Id,
-            row.FirstName,
-            row.MiddleName,
-            row.LastName,
-            row.Age,
-            row.Address,
             row.Email,
             row.PhoneNumber,
             row.Status,
@@ -149,13 +128,8 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
             new { Id = id.Value });
 
     public object ToInsertParameters(Member entity) => new MemberInsertDto(
-        entity.FirstName,
-        entity.MiddleName,
-        entity.LastName,
-        entity.Age,
-        entity.Address,
-        entity.Email,
-        entity.PhoneNumber,
+        entity.Email.Value,
+        entity.PhoneNumber.Value,
         entity.Status,
         entity.IsVerified,
         entity.VerifiedByAdminId?.Value,
@@ -170,13 +144,8 @@ public sealed class MemberMapping : ISqlEntityMapping<Member, MemberId>
 
     public object ToUpdateParameters(Member entity) => new MemberUpdateDto(
         entity.Id.Value,
-        entity.FirstName,
-        entity.MiddleName,
-        entity.LastName,
-        entity.Age,
-        entity.Address,
-        entity.Email,
-        entity.PhoneNumber,
+        entity.Email.Value,
+        entity.PhoneNumber.Value,
         entity.Status,
         entity.IsVerified,
         entity.VerifiedByAdminId?.Value,

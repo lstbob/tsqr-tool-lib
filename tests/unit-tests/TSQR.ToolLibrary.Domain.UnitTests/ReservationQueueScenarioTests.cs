@@ -329,7 +329,7 @@ public class ReservationQueueScenarioTests
     private static LoanToolCommandHandler LoanHandler(
         FakeLoanRepository loans, FakeReservationRepository reservations, MemberId borrower)
     {
-        var member = Member.Create(borrower, "Alice", "", "Smith", 30, "1 Main St", "alice@example.com",
+        var member = Member.Create(borrower, "alice@example.com",
             "555-0100", MemberStatus.Active, isVerified: true, verifiedByAdminId: new MemberId(99),
             verificationDate: DateTime.UtcNow, communityId: 1);
         var tool = Tool.Create(ToolId, "Cordless Drill", "18V cordless drill",

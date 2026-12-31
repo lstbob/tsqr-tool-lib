@@ -6,6 +6,5 @@ public interface ISqlUnitOfWork : IUnitOfWork
 {
     ISqlConnection Connection { get; }
 
-    Task RollbackAsync(CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("This unit of work cannot roll back explicitly.");
+    Task RollbackAsync(CancellationToken cancellationToken = default);
 }
