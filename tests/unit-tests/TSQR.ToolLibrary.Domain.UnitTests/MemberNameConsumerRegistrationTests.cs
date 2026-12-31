@@ -15,7 +15,7 @@ public class MemberNameConsumerRegistrationTests
         Assert.Contains("AddTsqrIntegrationEventConsumer", block);
         Assert.Matches(@"AddIntegrationEventHandler<\s*UserRegistered\s*,\s*UserRegisteredHandler\s*>", block);
         Assert.Matches(@"AddIntegrationEventHandler<\s*UserNameChanged\s*,\s*UserNameChangedHandler\s*>", block);
-        Assert.Equal(1, Regex.Matches(program, "AddTsqrIntegrationEventConsumer").Count);
+        Assert.Single(Regex.Matches(program, "AddTsqrIntegrationEventConsumer"));
     }
 
     [Fact]
