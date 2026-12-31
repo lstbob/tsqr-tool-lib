@@ -15,12 +15,13 @@ internal static class LoanSql
 {
     public const string Projection = """
         SELECT l.Id AS Id, l.Id AS LoanId, l.ItemId, i.ToolId, t.Model AS ToolModel, i.SerialNumber,
-               l.MemberId, NULLIF(TRIM(CONCAT(m.FirstName, ' ', m.LastName)), '') AS MemberName,
+               l.MemberId, NULLIF(md.FullName, '') AS MemberName,
                l.CheckoutDate, l.DueDate, l.ReturnedDate, l.Status, l.RenewalCount, l.FineAccrued
         FROM Loans l
         JOIN InventoryItems i ON i.Id = l.ItemId AND i.CommunityId = l.CommunityId
         JOIN Tools t ON t.Id = i.ToolId
         LEFT JOIN Members m ON m.Id = l.MemberId AND m.CommunityId = l.CommunityId
+        LEFT JOIN MemberDisplayNames md ON md.MemberId = m.Id
         """;
 
     public sealed record Row(int Id, int LoanId, int ItemId, int ToolId, string? ToolModel, string? SerialNumber,

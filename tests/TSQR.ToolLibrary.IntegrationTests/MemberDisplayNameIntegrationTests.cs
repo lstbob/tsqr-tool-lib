@@ -13,7 +13,7 @@ namespace TSQR.ToolLibrary.IntegrationTests;
 [Collection(IntegrationCollection.Name)]
 public sealed class MemberDisplayNameIntegrationTests(ToolLibraryApiFixture fixture) : ApiTestBase(fixture)
 {
-    private static readonly string[] Staff = ["members.manage", "members.register", "tools.manage", "tools.operate"];
+    private static readonly string[] Staff = ["members.manage", "members.register", "tools.manage", "tools.operate", "loans.manage"];
 
     [Fact]
     public async Task Registration_writes_the_typed_name_and_the_member_shows_it()
