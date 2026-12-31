@@ -38,6 +38,9 @@ public sealed class TenantScopingTests
 
         var result = await handler.ExecuteAsync(
             new RegisterMemberCommand(
+                "Ida",
+                "",
+                "Tester",
                 "ida@example.test",
                 "555-0100",
                 MemberStatus.Active),

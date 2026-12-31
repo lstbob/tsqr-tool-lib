@@ -3,11 +3,7 @@ namespace TSQR.ToolLibrary.WebApi.Controllers.Dtos;
 // --- Members ---
 public record MemberListItem(
     int Id,
-    string FirstName,
-    string MiddleName,
-    string LastName,
     string FullName,
-    int Age,
     string Email,
     string PhoneNumber,
     int Status,
@@ -20,12 +16,7 @@ public record MemberListItem(
 
 public record MemberDetail(
     int Id,
-    string FirstName,
-    string MiddleName,
-    string LastName,
     string FullName,
-    int Age,
-    string Address,
     string Email,
     string PhoneNumber,
     int Status,
