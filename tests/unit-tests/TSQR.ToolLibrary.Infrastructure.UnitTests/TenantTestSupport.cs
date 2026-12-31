@@ -16,6 +16,8 @@ internal sealed class StubSqlUnitOfWork(ISqlConnection connection) : ISqlUnitOfW
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(0);
+
+    public Task RollbackAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 internal sealed class StubEventCollector : IDomainEventCollector

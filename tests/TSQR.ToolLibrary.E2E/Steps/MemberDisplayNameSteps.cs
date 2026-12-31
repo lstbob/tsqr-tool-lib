@@ -13,6 +13,10 @@ public sealed class MemberDisplayNameSteps(ToolLibraryApi api)
     public Task WhenIRegisterAMemberWithoutAgeAndAddress(string first, string middle, string last) =>
         RegisterAsync(first, middle, last);
 
+    [When("I register a member with the email {string} and the phone number {string}")]
+    public Task WhenIRegisterAMemberWithTheEmailAndThePhoneNumber(string email, string phone) =>
+        RegisterAsync("Ada", "", "Lovelace", email, phone);
+
     [Given("I registered a member named {string} {string} {string}")]
     public async Task GivenIRegisteredAMemberNamed(string first, string middle, string last)
     {
@@ -27,15 +31,18 @@ public sealed class MemberDisplayNameSteps(ToolLibraryApi api)
         return api.SendAsync(HttpMethod.Get, $"/api/members/{registeredMemberId}", null);
     }
 
-    private async Task RegisterAsync(string first, string middle, string last)
+    private Task RegisterAsync(string first, string middle, string last) =>
+        RegisterAsync(first, middle, last, $"names-{Guid.NewGuid():N}@example.test", "555-0100");
+
+    private async Task RegisterAsync(string first, string middle, string last, string email, string phone)
     {
         var body = JsonSerializer.Serialize(new
         {
             firstName = first,
             middleName = middle,
             lastName = last,
-            email = $"names-{Guid.NewGuid():N}@example.test",
-            phoneNumber = "555-0100",
+            email,
+            phoneNumber = phone,
             status = 1,
         });
         await api.SendAsync(HttpMethod.Post, "/api/members/register", body);

@@ -15,9 +15,8 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
     public async Task<PagedResult<MemberListItem>> ExecuteAsync(GetMembersQuery q, CancellationToken ct = default)
     {
         const string baseSql = """
-            SELECT m.Id, m.FirstName, m.MiddleName, m.LastName,
-                   md.FullName AS FullName,
-                   m.Age, m.Email, m.PhoneNumber, m.Status, m.IsVerified,
+            SELECT m.Id, md.FullName AS FullName,
+                   m.Email, m.PhoneNumber, m.Status, m.IsVerified,
                    m.MembershipType, m.StartDate, m.EndDate
             FROM Members m
             JOIN MemberDisplayNames md ON md.MemberId = m.Id
@@ -45,7 +44,7 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
         var sql = $"{baseSql}{whereSql} ORDER BY md.FullName, m.Id LIMIT @PageSize OFFSET @Offset";
         var rows = await uow.Connection.QueryAsync<MemberRow>(sql, args);
         var items = rows.Select(r => new MemberListItem(
-            r.Id, r.FirstName, r.MiddleName, r.LastName, r.FullName, r.Age, r.Email, r.PhoneNumber,
+            r.Id, r.FullName, r.Email, r.PhoneNumber,
             r.Status, ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MemberStatus)r.Status).ToString(),
             r.IsVerified, r.MembershipType,
             r.MembershipType is int mt ? ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MembershipType)mt).ToString() : null,
@@ -53,8 +52,8 @@ public sealed class GetMembersHandler(ISqlUnitOfWork uow, ICurrentCommunity curr
         return new PagedResult<MemberListItem>(items, total, q.Page, q.PageSize);
     }
 
-    public sealed record MemberRow(int Id, string FirstName, string MiddleName, string LastName, string FullName,
-        int Age, string Email, string PhoneNumber, int Status, bool IsVerified,
+    public sealed record MemberRow(int Id, string FullName,
+        string Email, string PhoneNumber, int Status, bool IsVerified,
         int? MembershipType, DateTime? StartDate, DateTime? EndDate);
 }
 
@@ -66,20 +65,20 @@ public sealed class GetMemberByIdHandler(ISqlUnitOfWork uow, ICurrentCommunity c
     public async Task<MemberDetail?> ExecuteAsync(GetMemberByIdQuery q, CancellationToken ct = default)
     {
         var r = await uow.Connection.QuerySingleOrDefaultAsync<MemberRow>(
-            "SELECT m.Id, m.FirstName, m.MiddleName, m.LastName, md.FullName AS FullName, m.Age, m.Address, m.Email, m.PhoneNumber, m.Status, m.IsVerified, m.VerifiedByAdminId, m.VerificationDate, m.MembershipType, m.StartDate, m.EndDate, m.AccessRequestStatus FROM Members m JOIN MemberDisplayNames md ON md.MemberId = m.Id WHERE m.Id = @Id AND m.CommunityId = @CommunityId",
+            "SELECT m.Id, md.FullName AS FullName, m.Email, m.PhoneNumber, m.Status, m.IsVerified, m.VerifiedByAdminId, m.VerificationDate, m.MembershipType, m.StartDate, m.EndDate, m.AccessRequestStatus FROM Members m JOIN MemberDisplayNames md ON md.MemberId = m.Id WHERE m.Id = @Id AND m.CommunityId = @CommunityId",
             new { q.Id, CommunityId = currentCommunity.CommunityId.Value });
         if (r is null)
             return null;
         return new MemberDetail(
-            r.Id, r.FirstName, r.MiddleName, r.LastName, r.FullName, r.Age, r.Address, r.Email, r.PhoneNumber,
+            r.Id, r.FullName, r.Email, r.PhoneNumber,
             r.Status, ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MemberStatus)r.Status).ToString(),
             r.IsVerified, r.VerifiedByAdminId, r.VerificationDate, r.MembershipType,
             r.MembershipType is int mt ? ((TSQR.ToolLibrary.Domain.Aggregates.MemberAggregate.MembershipType)mt).ToString() : null,
             r.StartDate, r.EndDate, r.AccessRequestStatus);
     }
 
-    public sealed record MemberRow(int Id, string FirstName, string MiddleName, string LastName, string FullName,
-        int Age, string Address, string Email, string PhoneNumber, int Status, bool IsVerified,
+    public sealed record MemberRow(int Id, string FullName,
+        string Email, string PhoneNumber, int Status, bool IsVerified,
         int? VerifiedByAdminId, DateTime? VerificationDate, int? MembershipType, DateTime? StartDate, DateTime? EndDate,
         int AccessRequestStatus);
 }

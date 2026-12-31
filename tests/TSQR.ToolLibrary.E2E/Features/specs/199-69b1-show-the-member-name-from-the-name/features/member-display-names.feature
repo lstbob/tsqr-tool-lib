@@ -10,10 +10,9 @@ Feature: Show the member name from the name copy
     Then the response status is 200
     When I read the registered member
     Then the response status is 200
-    And the response JSON "age" is "0"
-    And the response JSON "address" is ""
-    And the response JSON has "firstName"
-    And the response JSON has "lastName"
+    And the response JSON "fullName" is "Ada Lovelace"
+    And the response JSON does not have "age"
+    And the response JSON does not have "address"
 
   @api @REQ-8 @REQ-9 @REQ-11 @REQ-14
   Scenario: The member list shows the typed name in the format First Middle Last

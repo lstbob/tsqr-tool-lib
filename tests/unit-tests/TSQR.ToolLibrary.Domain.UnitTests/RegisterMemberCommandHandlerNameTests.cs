@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.Extensions.Logging.Abstractions;
+using TSQR.Common.Errors;
 using TSQR.Common.Events;
 using TSQR.ToolLibrary.Application;
 using TSQR.ToolLibrary.Application.Security;
@@ -11,38 +13,76 @@ namespace TSQR.ToolLibrary.Domain.UnitTests;
 public class RegisterMemberCommandHandlerNameTests
 {
     [Fact]
-    public async Task Registration_WritesTheTypedNameForTheAssignedIdBeforeTheCommit()
+    public async Task Registration_writes_the_joined_typed_name_after_the_add_and_before_the_commit()
     {
         var log = new List<string>();
         var writer = new RecordingNameWriter(log);
         var handler = CreateHandler(writer, new AssigningRepository(7, log), log);
 
-        var result = await handler.ExecuteAsync(Command("Ada", "Marie", "Lovelace"), CancellationToken.None);
+        var result = await handler.ExecuteAsync(Command(" Ada ", "", "Lovelace"), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var saved = Assert.Single(writer.Saved);
         Assert.Equal(new MemberId(7), saved.MemberId);
-        Assert.Equal("Ada Marie Lovelace", saved.FullName);
+        Assert.Equal("Ada Lovelace", saved.FullName);
         Assert.True(log.IndexOf("name") > log.IndexOf("add"));
         Assert.True(log.IndexOf("name") < log.IndexOf("commit"));
     }
 
     [Fact]
-    public async Task FailedRegistration_WritesNoTypedName()
+    public async Task Registration_joins_first_middle_and_last_name_with_one_space()
     {
         var log = new List<string>();
         var writer = new RecordingNameWriter(log);
         var handler = CreateHandler(writer, new AssigningRepository(7, log), log);
 
-        var result = await handler.ExecuteAsync(Command("Ada", "", ""), CancellationToken.None);
+        await handler.ExecuteAsync(Command("Ada", " Marie ", "Lovelace"), CancellationToken.None);
+
+        Assert.Equal("Ada Marie Lovelace", Assert.Single(writer.Saved).FullName);
+    }
+
+    [Theory]
+    [InlineData("", "Lovelace")]
+    [InlineData("   ", "Lovelace")]
+    [InlineData("Ada", "")]
+    [InlineData("Ada", "   ")]
+    public async Task Registration_without_a_first_or_last_name_fails(string first, string last)
+    {
+        var log = new List<string>();
+        var writer = new RecordingNameWriter(log);
+        var handler = CreateHandler(writer, new AssigningRepository(7, log), log);
+
+        var result = await handler.ExecuteAsync(Command(first, "", last), CancellationToken.None);
 
         Assert.True(result.IsFailure);
+        Assert.IsType<ValidationError>(result.Error);
         Assert.Empty(writer.Saved);
+        Assert.DoesNotContain("add", log);
         Assert.DoesNotContain("commit", log);
     }
 
+    [Fact]
+    public void The_register_handler_requires_the_name_writer()
+    {
+        var constructor = Assert.Single(typeof(RegisterMemberCommandHandler).GetConstructors());
+        var parameter = Assert.Single(constructor.GetParameters(), p => p.ParameterType == typeof(IMemberNameWriter));
+
+        Assert.False(parameter.HasDefaultValue);
+        Assert.False(parameter.IsOptional);
+        Assert.Equal(NullabilityState.NotNull, new NullabilityInfoContext().Create(parameter).WriteState);
+    }
+
+    [Fact]
+    public void The_register_command_has_no_age_and_no_address()
+    {
+        var names = typeof(RegisterMemberCommand).GetProperties().Select(p => p.Name).ToHashSet();
+
+        Assert.DoesNotContain("Age", names);
+        Assert.DoesNotContain("Address", names);
+    }
+
     private static RegisterMemberCommand Command(string first, string middle, string last) =>
-        new(first, middle, last, 0, "", "ada@example.com", "555-0100", MemberStatus.Active);
+        new(first, middle, last, "ada@example.com", "555-0100", MemberStatus.Active);
 
     private static RegisterMemberCommandHandler CreateHandler(
         RecordingNameWriter writer, AssigningRepository repository, List<string> log)

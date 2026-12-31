@@ -40,6 +40,8 @@ public sealed class MemberAccountRepositoryTests
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(0);
+
+        public Task RollbackAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
     private sealed class FakeSqlConnection : ISqlConnection

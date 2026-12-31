@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using TSQR.ToolLibrary.Application.IntegrationEvents.Inbound;
 using TSQR.ToolLibrary.Application.Member.Names;
 using TSQR.ToolLibrary.Infrastructure.Persistence.Relational.Dapper;
@@ -26,22 +29,111 @@ public sealed class MemberDisplayNameIntegrationTests(ToolLibraryApiFixture fixt
             await Database.ScalarAsync<string>("SELECT FullName FROM MemberNames WHERE MemberId = @id", ("id", id)));
         var detail = await ReadJsonAsync(await client.GetAsync($"/api/members/{id}"));
         Assert.Equal("Grace Brewster Hopper", detail.GetProperty("fullName").GetString());
-        Assert.Equal("Grace", detail.GetProperty("firstName").GetString());
-        Assert.Equal("Hopper", detail.GetProperty("lastName").GetString());
+        foreach (var removed in new[] { "firstName", "middleName", "lastName", "age", "address" })
+            Assert.False(detail.TryGetProperty(removed, out _), $"The member detail still has {removed}.");
     }
 
     [Fact]
-    public async Task Registration_without_age_and_address_stores_age_0_and_an_empty_address()
+    public async Task A_registered_member_stores_its_typed_name_only_in_MemberNames_and_the_old_columns_hold_their_defaults()
     {
         using var client = ClientWith(Staff);
 
         var id = await RegisterAsync(client, "Ada", "", "Lovelace");
 
+        Assert.Equal("Ada Lovelace",
+            await Database.ScalarAsync<string>("SELECT FullName FROM MemberNames WHERE MemberId = @id", ("id", id)));
+        foreach (var column in new[] { "FirstName", "MiddleName", "LastName", "Address" })
+            Assert.Equal("", await Database.ScalarAsync<string>($"SELECT {column} FROM Members WHERE Id = @id", ("id", id)));
         Assert.Equal(0, await Database.ScalarAsync<int>("SELECT Age FROM Members WHERE Id = @id", ("id", id)));
-        Assert.Equal("", await Database.ScalarAsync<string>("SELECT Address FROM Members WHERE Id = @id", ("id", id)));
-        var detail = await ReadJsonAsync(await client.GetAsync($"/api/members/{id}"));
-        Assert.Equal(0, detail.GetProperty("age").GetInt32());
-        Assert.Equal("", detail.GetProperty("address").GetString());
+    }
+
+    [Fact]
+    public async Task Registration_without_a_last_name_writes_no_Members_row_and_no_MemberNames_row()
+    {
+        using var client = ClientWith(Staff);
+        var email = $"names-{Guid.NewGuid():N}@example.test";
+
+        var response = await client.PostAsJsonAsync("/api/members/register", new
+        {
+            FirstName = "Ada",
+            MiddleName = "",
+            LastName = "",
+            Email = email,
+            PhoneNumber = "555-0100",
+            Status = 1,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, await Database.ScalarAsync<int>("SELECT count(*) FROM Members WHERE Email = @email", ("email", email)));
+    }
+
+    [Theory]
+    [InlineData("not-an-email", "555-0100")]
+    [InlineData("ada@example.test", "call me")]
+    public async Task Registration_with_an_invalid_email_or_phone_is_rejected_and_writes_nothing(string email, string phone)
+    {
+        using var client = ClientWith(Staff);
+        var marker = Marker();
+        var sent = email.Contains('@') ? $"{marker}{email}" : email;
+
+        var response = await client.PostAsJsonAsync("/api/members/register", new
+        {
+            FirstName = marker,
+            MiddleName = "",
+            LastName = "Tester",
+            Email = sent,
+            PhoneNumber = phone,
+            Status = 1,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, await Database.ScalarAsync<int>(
+            "SELECT count(*) FROM MemberNames WHERE FullName LIKE @name", ("name", marker + "%")));
+    }
+
+    [Fact]
+    public async Task An_update_of_an_old_member_leaves_the_five_old_columns_unchanged()
+    {
+        using var client = ClientWith(Staff);
+        var id = await Database.ScalarAsync<int>(
+            @"INSERT INTO Members (FirstName, MiddleName, LastName, Age, Address, Email, PhoneNumber, Status, IsVerified, CommunityId)
+              VALUES ('Old', 'Mid', 'Name', 30, '1 Test Street', @email, '555-0100', 1, TRUE, 1) RETURNING Id",
+            ("email", $"old-{Guid.NewGuid():N}@example.test"));
+
+        var response = await client.PostAsJsonAsync("/api/members/suspend", new { MemberId = id });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, await Database.ScalarAsync<int>("SELECT Status FROM Members WHERE Id = @id", ("id", id)));
+        Assert.Equal("Old", await Database.ScalarAsync<string>("SELECT FirstName FROM Members WHERE Id = @id", ("id", id)));
+        Assert.Equal("Mid", await Database.ScalarAsync<string>("SELECT MiddleName FROM Members WHERE Id = @id", ("id", id)));
+        Assert.Equal("Name", await Database.ScalarAsync<string>("SELECT LastName FROM Members WHERE Id = @id", ("id", id)));
+        Assert.Equal(30, await Database.ScalarAsync<int>("SELECT Age FROM Members WHERE Id = @id", ("id", id)));
+        Assert.Equal("1 Test Street", await Database.ScalarAsync<string>("SELECT Address FROM Members WHERE Id = @id", ("id", id)));
+    }
+
+    [Fact]
+    public async Task The_identity_name_wins_over_the_typed_name_in_the_member_list()
+    {
+        using var client = ClientWith(Staff);
+        var marker = Marker();
+        var id = await RegisterAsync(client, marker, "", "Typed");
+        var user = Guid.NewGuid();
+        await LinkMemberAsync(user, id);
+        await SetUserNameAsync(user, $"{marker} Identity", 1);
+
+        var page = await ReadJsonAsync(await client.GetAsync($"/api/members?search={marker}"));
+
+        var names = page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("fullName").GetString()).ToList();
+        Assert.Equal([$"{marker} Identity"], names);
+    }
+
+    [Fact]
+    public void The_host_does_not_start_without_a_name_writer()
+    {
+        using var factory = Factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.RemoveAll<IMemberNameWriter>()));
+
+        Assert.ThrowsAny<Exception>(() => factory.CreateClient());
     }
 
     [Fact]

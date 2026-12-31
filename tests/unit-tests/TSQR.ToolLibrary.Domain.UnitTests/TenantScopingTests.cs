@@ -41,8 +41,6 @@ public sealed class TenantScopingTests
                 "Ida",
                 "",
                 "Tester",
-                30,
-                "1 Main St, Town",
                 "ida@example.test",
                 "555-0100",
                 MemberStatus.Active),
@@ -340,11 +338,6 @@ public sealed class TenantScopingTests
     private static Member MakeMember(int communityId) =>
         Member.Create(
             BorrowerId,
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             MemberStatus.Active,

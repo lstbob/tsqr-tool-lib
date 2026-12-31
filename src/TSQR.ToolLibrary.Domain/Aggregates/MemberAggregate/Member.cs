@@ -4,13 +4,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
 {
     private Member(
         MemberId id,
-        string firstName,
-        string middleName,
-        string lastName,
-        int age,
-        string address,
-        string email,
-        string phoneNumber,
+        EmailAddress email,
+        PhoneNumber phoneNumber,
         MemberStatus status,
         bool isVerified,
         MemberId? verifiedByAdminId,
@@ -20,11 +15,6 @@ public class Member : Entity<MemberId>, IAggregateRoot
         AccessRequestStatus accessRequestStatus = AccessRequestStatus.NotSet,
         int communityId = 0) : base(id)
     {
-        FirstName = firstName;
-        MiddleName = middleName;
-        LastName = lastName;
-        Age = age;
-        Address = address;
         Email = email;
         PhoneNumber = phoneNumber;
         _state = DeriveState(status, isVerified);
@@ -37,19 +27,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
         CommunityId = communityId;
     }
 
-    public string FirstName { get; }
-    public string MiddleName { get; }
-    public string LastName { get; }
-    public int Age { get; }
-    public string Address { get; }
-    public string Email { get; }
-
-    public string TypedFullName => string.Join(
-        ' ',
-        new[] { FirstName, MiddleName, LastName }
-            .Select(part => part?.Trim() ?? "")
-            .Where(part => part.Length > 0));
-    public string PhoneNumber { get; }
+    public EmailAddress Email { get; }
+    public PhoneNumber PhoneNumber { get; }
     private MembershipState _state;
     private bool _bannedWasVerified;
 
@@ -92,30 +71,17 @@ public class Member : Entity<MemberId>, IAggregateRoot
     }
 
     public static Result<Member> Create(
-        string firstName,
-        string middleName,
-        string lastName,
-        int age,
-        string address,
         string email,
         string phoneNumber,
         MemberStatus status,
         MembershipRecord? record = null,
         int communityId = 0)
     {
-        var firstNameResult = firstName.Validate(nameof(firstName));
-        if (firstNameResult.IsFailure)
-            return firstNameResult.Error;
-
-        var lastNameResult = lastName.Validate(nameof(lastName));
-        if (lastNameResult.IsFailure)
-            return lastNameResult.Error;
-
-        var emailResult = email.Validate(nameof(email));
+        var emailResult = EmailAddress.Create(email);
         if (emailResult.IsFailure)
             return emailResult.Error;
 
-        var phoneResult = phoneNumber.Validate(nameof(phoneNumber));
+        var phoneResult = PhoneNumber.Create(phoneNumber);
         if (phoneResult.IsFailure)
             return phoneResult.Error;
 
@@ -132,11 +98,6 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
         return new Member(
             new MemberId(default),
-            firstNameResult.Value,
-            middleName,
-            lastNameResult.Value,
-            age,
-            address?.Trim() ?? "",
             emailResult.Value,
             phoneResult.Value,
             status,
@@ -149,11 +110,6 @@ public class Member : Entity<MemberId>, IAggregateRoot
 
     public static Member Create(
         MemberId id,
-        string firstName,
-        string middleName,
-        string lastName,
-        int age,
-        string address,
         string email,
         string phoneNumber,
         MemberStatus status,
@@ -167,13 +123,8 @@ public class Member : Entity<MemberId>, IAggregateRoot
     {
         return new Member(
             id,
-            firstName,
-            middleName,
-            lastName,
-            age,
-            address,
-            email,
-            phoneNumber,
+            EmailAddress.Rehydrate(email),
+            PhoneNumber.Rehydrate(phoneNumber),
             status,
             isVerified,
             verifiedByAdminId,

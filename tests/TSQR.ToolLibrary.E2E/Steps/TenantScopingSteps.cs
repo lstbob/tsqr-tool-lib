@@ -298,8 +298,6 @@ public sealed class TenantScopingSteps(
             firstName = "Ida",
             middleName = "Tenant",
             lastName = "Tester",
-            age = 30,
-            address = "1 Test Street, Testville",
             email,
             phoneNumber = "555-0199",
             status = 1,

@@ -53,11 +53,6 @@ public class SharedDomainKernelAdoptionTests
     private static Member MakeMember(MemberId id) =>
         Member.Create(
             id,
-            "Alice",
-            "",
-            "Smith",
-            30,
-            "1 Main St",
             "alice@example.com",
             "555-0100",
             MemberStatus.Active,

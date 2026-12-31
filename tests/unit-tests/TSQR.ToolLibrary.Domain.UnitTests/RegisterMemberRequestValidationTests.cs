@@ -13,14 +13,6 @@ public class RegisterMemberRequestValidationTests
         Assert.Empty(Validate(request));
     }
 
-    [Fact]
-    public void AnAgeAbove150_IsInvalid()
-    {
-        var request = new RegisterMemberRequest("Ada", "", "Lovelace", Age: 151, Email: "a@example.com", PhoneNumber: "555-0100", Status: 1);
-
-        Assert.NotEmpty(Validate(request));
-    }
-
     private static List<ValidationResult> Validate(RegisterMemberRequest request)
     {
         var results = new List<ValidationResult>();
