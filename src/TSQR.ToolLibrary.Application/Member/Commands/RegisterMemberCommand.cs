@@ -11,17 +11,7 @@ public record RegisterMemberCommand(
     string Email,
     string PhoneNumber,
     MemberStatus Status,
-    MembershipRecord? Record = null)
-{
-    public RegisterMemberCommand(
-        string email,
-        string phoneNumber,
-        MemberStatus status,
-        MembershipRecord? record = null)
-        : this("", "", "", email, phoneNumber, status, record)
-    {
-    }
-}
+    MembershipRecord? Record = null);
 
 public class RegisterMemberCommandHandler(
     IRepository<MemberAgg, MemberId> memberRepository,
