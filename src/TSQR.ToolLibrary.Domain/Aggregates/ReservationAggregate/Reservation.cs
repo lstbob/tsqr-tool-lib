@@ -70,7 +70,6 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
     /// Policy-driven factory. <paramref name="maxLoanReservationDays"/> is
     /// taken from the active <see cref="Aggregates.PolicyAggregate.Policy"/> at
     /// the moment of reservation and used to derive <see cref="ExpiryDate"/>.
-    /// Raises <see cref="ReservationCreatedDomainEvent"/> on success.
     /// </summary>
     public static Result<Reservation> Create(
         InventoryItemId itemId,
@@ -86,11 +85,19 @@ public class Reservation : Entity<ReservationId>, IAggregateRoot
             return new ValidationError(nameof(queuePosition), "Queue position must be positive.");
 
         var expiryDate = reservationDate.AddDays(maxLoanReservationDays);
-        var reservation = Create(itemId, memberId, reservationDate, expiryDate, queuePosition, communityId);
-        if (reservation.IsSuccess)
-            reservation.Value.AddDomainEvent(new ReservationCreatedDomainEvent(
-                reservation.Value.Id, itemId, memberId, reservationDate, queuePosition));
-        return reservation;
+        return Create(itemId, memberId, reservationDate, expiryDate, queuePosition, communityId);
+    }
+
+    public Result MarkCreated()
+    {
+        if (Id.Value == 0)
+            return new DomainError(nameof(Id), "Reservation must be saved before it can be announced as created.");
+
+        if (DomainEvents.OfType<ReservationCreatedDomainEvent>().Any())
+            return Result.Success();
+
+        AddDomainEvent(new ReservationCreatedDomainEvent(Id, ItemId, MemberId, ReservationDate, QueuePosition));
+        return Result.Success();
     }
 
     /// <summary>
