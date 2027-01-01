@@ -84,6 +84,11 @@ public class ReserveToolCommandHandler(
 
         var reservation = reservationResult.Value;
         await reservationRepository.AddAsync(reservation, cancellationToken);
+
+        var createdResult = reservation.MarkCreated();
+        if (createdResult.IsFailure)
+            return createdResult.Error;
+
         await orchestrator.SaveEntitiesAsync(reservation, cancellationToken);
 
         return reservation.Id;

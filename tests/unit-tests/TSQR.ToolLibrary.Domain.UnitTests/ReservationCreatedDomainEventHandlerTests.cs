@@ -55,20 +55,16 @@ public class ReservationCreatedDomainEventHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_EventCarriesPreAssignmentId_StillReservesFirstReservation()
+    public async Task HandleAsync_EventCarriesRealReservationId_StillReservesFirstReservation()
     {
         var item = MakeItem(ItemStatus.Available);
         var reservation = MakeReservation(7, 1);
         var inventory = new FakeInventoryRepository(item);
         var handler = new ReservationCreatedDomainEventHandler(inventory);
-        var preAssignmentEvent = new ReservationCreatedDomainEvent(
-            new ReservationId(0),
-            reservation.ItemId,
-            reservation.MemberId,
-            reservation.ReservationDate,
-            reservation.QueuePosition);
+        var savedEvent = ToEvent(reservation);
+        Assert.NotEqual(0, savedEvent.ReservationId.Value);
 
-        await handler.HandleAsync(preAssignmentEvent, CancellationToken.None);
+        await handler.HandleAsync(savedEvent, CancellationToken.None);
 
         Assert.Equal(ItemStatus.Reserved, item.Status);
         Assert.Equal(1, inventory.UpdateCount);
