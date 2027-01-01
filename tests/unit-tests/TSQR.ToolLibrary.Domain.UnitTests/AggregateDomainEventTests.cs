@@ -309,8 +309,7 @@ public class AggregateDomainEventTests
         Assert.True(reservationResult.IsSuccess);
         var reservation = reservationResult.Value;
         Assert.True((reservation.ExpiryDate - reservation.ReservationDate).TotalDays - 10 < 0.001);
-        // The factory raises ReservationCreatedDomainEvent in-transaction.
-        Assert.IsType<ReservationCreatedDomainEvent>(Assert.Single(reservation.DomainEvents));
+        Assert.Empty(reservation.DomainEvents);
     }
 
     [Fact]

@@ -119,6 +119,12 @@ internal sealed class AddedReservationRepository : StoreRepository<Reservation, 
     {
     }
 
+    public override Task AddAsync(Reservation entity, CancellationToken cancellationToken = default)
+    {
+        entity.SetAssignedId(new ReservationId(Added.Count + 1));
+        return base.AddAsync(entity, cancellationToken);
+    }
+
     public Task<IReadOnlyCollection<Reservation>> GetByItemIdAsync(
         InventoryItemId itemId,
         CancellationToken cancellationToken = default) =>
